@@ -8,6 +8,17 @@ import psycopg
 from billing_check.queries.common import frame
 
 
+def invoice_list(conn: psycopg.Connection, run_id: str) -> pd.DataFrame:
+    """검사한 전체 청구서와 고객·청구월·탐지 규칙 (첫 화면의 청구서 선택 창). 탐지 결과가 있는 청구서가 먼저 나온다."""
+    return frame(conn, """SELECT i.invoice_id, c.customer_id, c.customer_name,
+                                 to_char(i.billing_period_start, 'YYYY-MM') AS billing_month, i.total_amount,
+                                 coalesce(string_agg(DISTINCT d.rule_code, ',' ORDER BY d.rule_code), '') AS rules
+                          FROM invoices i JOIN contracts k USING (contract_id) JOIN customers c USING (customer_id)
+                          LEFT JOIN detection_results d ON d.invoice_id = i.invoice_id AND d.run_id = %s
+                          GROUP BY i.invoice_id, c.customer_id, c.customer_name
+                          ORDER BY (count(d.detection_id) = 0), i.invoice_id""", (run_id,)).astype({"total_amount": "int64"})
+
+
 def rule_summary(conn: psycopg.Connection, run_id: str) -> pd.DataFrame:
     """규칙별 탐지 건수·청구서 수·금액 영향 합 (금액 영향 = 청구 − 정상)."""
     df = frame(conn, """SELECT rule_code, severity, count(*) AS findings, count(DISTINCT invoice_id) AS invoices,

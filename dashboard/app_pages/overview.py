@@ -20,13 +20,55 @@ summary = overview.rule_summary(db, run)
 work = overview.workload(db, run)
 billing = summary[summary["rule_code"].isin(["R01", "R02", "R03", "R04"])]
 collection = summary[summary["rule_code"].isin(["R05", "R06"])]
+invoices = overview.invoice_list(db, run)
+total = len(invoices)
+months = sorted(invoices["billing_month"].unique())
+st.markdown(f"{months[0]} ~ {months[-1]} **전체 청구서 {total}건**을 검사한 결과입니다. "
+            "청구서 하나를 자세히 보려면 아래에서 고르세요.")
+
+ALL = "전체"
+FOUND, CLEAN = "탐지 결과 있음", "이상 없음"
+with st.container(border=True):
+    st.markdown("**청구서 골라 보기**")
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        names = invoices.drop_duplicates("customer_id").set_index("customer_id")["customer_name"].sort_index()
+        customer = st.selectbox("고객", [ALL, *names.index], key="pick_customer",
+                                format_func=lambda c: c if c == ALL else f"{names[c]} ({c})")
+        month = st.selectbox("청구월", [ALL, *months], key="pick_month")
+        result = st.selectbox("검사 결과", [ALL, FOUND, CLEAN], key="pick_result")
+    found = invoices
+    if customer != ALL:
+        found = found[found["customer_id"] == customer]
+    if month != ALL:
+        found = found[found["billing_month"] == month]
+    if result != ALL:
+        found = found[(found["rules"] != "") == (result == FOUND)]
+    if found.empty:
+        st.info("조건에 맞는 청구서가 없습니다. 고객·청구월·검사 결과를 바꿔 보세요.")
+    else:
+        rows_by_id = found.set_index("invoice_id").to_dict("index")
+
+        def invoice_label(invoice_id: str) -> str:
+            r = rows_by_id[invoice_id]
+            rules = ", ".join(L.name(L.RULE, code) for code in r["rules"].split(",")) if r["rules"] else CLEAN
+            return f"{invoice_id} · {r['customer_name']} · {r['billing_month']} · {L.won(r['total_amount'])} · {rules}"
+
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            # 조건이 바뀌면 새 목록의 첫 청구서부터 보여 주도록 key를 조건에 맞춘다
+            chosen = st.selectbox(f"청구서 ({len(found)}건)", list(rows_by_id), format_func=invoice_label,
+                                  key=f"pick_invoice_{customer}_{month}_{result}")
+            if st.button("이 청구서 보기", type="primary", icon=":material/arrow_forward:"):
+                common.open_invoice(chosen)
+
+st.subheader("전체 검사 요약")
 st.caption(f"탐지 실행 {run} · 금액 영향 = 청구액 − 원천 데이터로 다시 계산한 정상 금액 (양수 = 과다 청구)")
 
 with st.container(horizontal=True):
-    st.metric("청구 오류 청구서", f"{int(billing['invoices'].sum())}건",
+    st.metric("청구 오류 청구서", f"{int(billing['invoices'].sum())}건 / {total}건",
               help="R01~R04 — 원천 재계산과 청구액이 다른 청구서", border=True)
     st.metric("청구 오류 금액 영향", L.signed_won(billing["impact_amount"].sum()), border=True)
-    st.metric("수납 문제 청구서", f"{int(collection['invoices'].sum())}건", help="R05 미결제 · R06 결제 불일치", border=True)
+    st.metric("수납 문제 청구서", f"{int(collection['invoices'].sum())}건 / {total}건",
+              help="R05 미결제 · R06 결제 불일치", border=True)
     st.metric("이의제기 미종결", f"{work['disputes'].get('RECEIVED', 0) + work['disputes'].get('IN_REVIEW', 0)}건",
               border=True)
     st.metric("정정 승인 대기", f"{work['corrections'].get('REQUESTED', 0)}건", border=True)

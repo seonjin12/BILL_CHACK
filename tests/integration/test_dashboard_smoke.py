@@ -243,3 +243,42 @@ def test_assignee_follows_selected_user(app, db):
     button(app, "담당자 배정 · 검토 시작").click().run()
     assert app.success, [e.value for e in app.error]
     assert db.execute("SELECT assigned_staff_id FROM disputes WHERE dispute_id = 'DSP00012'").fetchone()[0] == "S03"
+
+
+def test_overview_says_what_was_checked_and_filters_invoices(app, db):
+    """첫 화면: 전체 청구서를 검사한 결과임을 알리고, 조건으로 청구서를 골라 근거 화면으로 이동한다."""
+    run = latest_run(db)
+    rows = overview.invoice_list(db, run)
+    assert len(rows) == rows["invoice_id"].nunique() == 626
+    assert (rows["rules"] != "").sum() == db.execute(
+        "SELECT count(DISTINCT invoice_id) FROM detection_results WHERE run_id = %s", (run,)).fetchone()[0]
+    assert any("전체 청구서 626건" in m.value for m in app.markdown)
+    assert app.metric[0].value == "24건 / 626건" and app.metric[2].value == "14건 / 626건"
+
+    def invoice_box():
+        return next(s for s in app.selectbox if s.label.startswith("청구서 ("))
+
+    assert invoice_box().label == "청구서 (626건)"
+    target = rows[rows["invoice_id"] == "INV-202609-00102"].iloc[0]
+    app.selectbox(key="pick_customer").set_value(target["customer_id"]).run()
+    app.selectbox(key="pick_month").set_value("2026-09").run()
+    app.selectbox(key="pick_result").set_value("탐지 결과 있음").run()
+    assert not app.exception, app.exception
+    expected = rows[(rows["customer_id"] == target["customer_id"]) & (rows["billing_month"] == "2026-09") & (rows["rules"] != "")]
+    assert invoice_box().label == f"청구서 ({len(expected)}건)"
+    assert [o.split(" · ")[0] for o in invoice_box().options] == expected["invoice_id"].tolist()
+    invoice_box().set_value("INV-202609-00102").run()
+    button(app, "이 청구서 보기").click().run()
+    assert not app.exception, app.exception
+    assert app.title[0].value == "청구서 근거" and app.selectbox(key="invoice_id").value == "INV-202609-00102"
+
+
+def test_overview_invoice_picker_without_match(app, db):
+    """조건에 맞는 청구서가 없으면 오류 대신 안내를 보여 준다."""
+    rows = overview.invoice_list(db, latest_run(db))
+    clean_only = rows.groupby("customer_id")["rules"].agg(lambda s: (s == "").all())
+    app.selectbox(key="pick_customer").set_value(clean_only[clean_only].index[0]).run()
+    app.selectbox(key="pick_result").set_value("탐지 결과 있음").run()
+    assert not app.exception, app.exception
+    assert any("조건에 맞는 청구서가 없습니다" in i.value for i in app.info)
+    assert all(b.label != "이 청구서 보기" for b in app.button)

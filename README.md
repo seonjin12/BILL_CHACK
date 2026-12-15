@@ -152,7 +152,7 @@ streamlit run dashboard\app.py --server.port 8502
 pytest
 ```
 
-테스트는 842개입니다. DB가 꺼져 있으면 통합 테스트는 건너뜁니다. 명령별 설명과 문제 해결은 [사용법](docs/usage.md)에 있습니다.
+테스트는 844개입니다. DB가 꺼져 있으면 통합 테스트는 건너뜁니다. 명령별 설명과 문제 해결은 [사용법](docs/usage.md)에 있습니다.
 
 ## 기술
 
