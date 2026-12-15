@@ -58,7 +58,7 @@
 정답 데이터는 생성기가 만들고 채점 모듈만 읽습니다. 탐지·정정·화면 코드가 정답을 참조하면 테스트가 실패합니다.
 
 ```mermaid
-flowchart LR
+flowchart TB
     GEN[데이터 생성기] --> APP[(앱 데이터<br/>13개 표)]
     GEN --> GT[(정답 데이터<br/>채점 전용)]
     APP --> DB[(PostgreSQL)]
@@ -80,7 +80,7 @@ flowchart LR
 이의제기와 정정은 정해진 순서로만 바뀌고, 바뀔 때마다 이력이 한 줄씩 남습니다.
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph 이의제기
         R[접수] -->|처리 담당자 배정| V[검토 중]
         V -->|청구 정상| N[정상 안내 후 종결]
