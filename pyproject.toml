@@ -1,0 +1,27 @@
+# BILLING CHECK 패키지 정보와 도구 설정
+# - [project]: 패키지 이름·Python 버전. 라이브러리 버전 고정은 requirements.txt에서 관리한다.
+# - [tool.pytest.ini_options]: pytest 실행 설정
+# - [tool.ruff]: 코드 스타일 검사 설정
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "billing-check"
+version = "0.1.0"
+description = "청구 이의제기 검증 및 정산 업무 자동화 (취업 포트폴리오)"
+requires-python = ">=3.13,<3.14"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "integration: 테스트용 PostgreSQL DB가 필요한 통합 테스트",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"

@@ -1,0 +1,23 @@
+# 가상환경
+.venv/
+
+# 비밀 정보 (접속 주소·비밀번호). 예시는 .env.example에 둔다
+.env
+
+# 생성 결과 — 시드와 생성기로 언제든 다시 만들 수 있다
+output/
+output.staging/
+output.old/
+
+# 파이썬 캐시·도구 캐시
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 편집기·OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

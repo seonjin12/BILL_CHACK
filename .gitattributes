@@ -1,0 +1,6 @@
+# Windows Git(autocrlf=true)이 줄바꿈을 CRLF로 바꾸면 안 되는 파일.
+# config/*.toml은 승인된 SHA-256과 비교하므로 1바이트만 달라져도 데이터 생성이 중단된다.
+config/*.toml text eol=lf
+*.sql text eol=lf
+*.sh text eol=lf
+*.png binary

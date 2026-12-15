@@ -1,0 +1,39 @@
+{
+  "_설명": "검토·승인된 생성 결과의 데이터 지문(SHA-256). 코드를 고친 뒤에도 같은 시드·같은 설정이면 이 값이 그대로여야 한다. 생성 규칙을 '의도적으로' 바꿀 때만, 검토·승인을 받은 뒤 이 파일을 갱신한다.",
+  "_기록": {
+    "S3-a": "2026-11-30 승인 (plans, plan_rates, staff, customers, contracts)",
+    "S3-b": "2026-11-30 승인 (usage_records)",
+    "환경": "Python 3.13.17, pandas 3.1.1, numpy 2.5.5",
+    "S3-c": "2026-11-30 승인 (baseline_invoices, baseline_invoice_lines, gt_invoice_labels_baseline — 오류 주입 전 기준)",
+    "S3-d": "2026-11-30 승인 (final_usage_records, final_invoices, final_invoice_lines, gt_invoice_labels_after_billing_injection, gt_injections_billing)",
+    "S3-e": "2026-11-30 승인 (baseline_payments, final_payments, gt_invoice_labels_after_payments, gt_injections_payments)",
+    "S3-f": "2026-11-30 승인 (disputes, status_history, gt_invoice_labels_after_disputes, gt_dispute_expectations, holidays_toml_sha256)",
+    "S12-E9": "2026-12-15 승인 (staff 이름만 변경: S01 김정산→김민준, S02 이빌링→이서연, S03 박검증→박지훈, S04 최승인→최유진. ID·역할 그대로, 나머지 지문 불변 확인)"
+  },
+  "generation_toml_sha256": "0c589479d6218af9a7f11a2b6c295e087fa50ac8ed1f3835a4f9ea6c2260e1d9",
+  "tables": {
+    "plans": "b665e35510bc234847cb78f2a8b92de719d618e6635856db9b6be03a921de846",
+    "plan_rates": "9073fc9d9d1ea5d00083193ebb696df2ef61a12de5e0106c58994689f704a211",
+    "staff": "2580e17a0b6610ca77ab044696ed9d228b5912183a3b10a10e97b43065ade916",
+    "customers": "fdd60745413ac625329077a07e4bc74300af2117b21106fc2087cc166ae01033",
+    "contracts": "4b05dea9537e1d3d57b9af87e08cda6bda435aa6e8e3c85b14e3bd697a2941db",
+    "usage_records": "f4424eb3e35d50f7a798a8792dc56f5507cd6d9af4dcdd5a25b365408da30533",
+    "baseline_invoices": "29c583635661dcb2822a9d03b3183e942403203fa57175fa644259009e9833bd",
+    "baseline_invoice_lines": "483d697597cb3317ae2fda133cb079c081eeb845cc67bbc313cfbd18d050f5b0",
+    "gt_invoice_labels_baseline": "c3be15cabea57d17206a8c11fba8f64a6c8cb001c0a5aeed2a46ee3bed1d1ada",
+    "final_usage_records": "df558cfb91af9c83011eaefadb58694382fa4af28e746bb843ef2c986ee3886c",
+    "final_invoices": "154445fc255e71bba042b016fc866705b3be7b47c7fe212eb518e9ab9c73ac85",
+    "final_invoice_lines": "66540cae8cb1813584d89cffdf23def4aa50d63d97fa26c93fd1af68ce1e1131",
+    "gt_invoice_labels_after_billing_injection": "df9eea9840958f9be5be3c1b5be3642b0a3a8306d357207771eeb1c6063c756f",
+    "gt_injections_billing": "66f8ed7c70621d4120cb07276f218538dcd61d5132165d4485e55873a9d2b8fc",
+    "baseline_payments": "6342b1c546e593ac221b1edf672b76119c846501f9f37f9bc4cda3e760e0f687",
+    "final_payments": "ebc71b533683ae68ea2305b2c1913508a4d8c18988c51126eb3e6758ef6c735d",
+    "gt_invoice_labels_after_payments": "327f4692bc18fd74f743efd4766003d087c499f53620b7516001376802df56a7",
+    "gt_injections_payments": "81c5a9175ef2e7d00144c353d5a10cbb067a180a2d443da7ba49b2560daa4d19",
+    "disputes": "f3009dea1a586e647603fb23e05c4dfd2fb003de4b0fa5c63f38312e95692f66",
+    "status_history": "7077bb335b42fb2bc95abc0ea1b51311b935f91220f94539181ce24f75838701",
+    "gt_invoice_labels_after_disputes": "580c43a38cfc72d5059c86cd363e1eca3692c3d7582036df1bcde922ae5e5daa",
+    "gt_dispute_expectations": "7c475192f8457b122c3aa8a563ad11469d74c34e357bb663c50c75d82ec3c14b"
+  },
+  "holidays_toml_sha256": "8bdf256b8b8e8cf4246ec1a3d69e3a03c8b0463fcfce388a5e7e504c50b0bb3c"
+}

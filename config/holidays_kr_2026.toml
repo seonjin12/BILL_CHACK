@@ -1,0 +1,44 @@
+# 2026년 대한민국 공식 공휴일·대체공휴일 (이의제기 접수 가능일 계산용, S3-f)
+# 2026-11-30 사용자 승인 목록. 이 목록을 바꾸면 이의제기 접수일이 달라진다.
+# generation.toml과 분리한 이유: generation.toml은 내용 지문이 승인값으로 고정되어 있어서,
+# 여기에 추가하면 승인된 지문이 바뀐다.
+
+[[holidays]]
+date = 2026-05-01
+name = "노동절"
+
+[[holidays]]
+date = 2026-05-05
+name = "어린이날"
+
+[[holidays]]
+date = 2026-05-25
+name = "부처님오신날 대체공휴일"
+
+[[holidays]]
+date = 2026-06-03
+name = "전국동시지방선거일"
+
+[[holidays]]
+date = 2026-08-17
+name = "광복절 대체공휴일"
+
+[[holidays]]
+date = 2026-09-24
+name = "추석 연휴"
+
+[[holidays]]
+date = 2026-09-25
+name = "추석"
+
+[[holidays]]
+date = 2026-09-26
+name = "추석 연휴"
+
+[[holidays]]
+date = 2026-10-05
+name = "개천절 대체공휴일"
+
+[[holidays]]
+date = 2026-10-09
+name = "한글날"

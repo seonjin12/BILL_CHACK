@@ -1,0 +1,56 @@
+# BILLING CHECK 대시보드 테마
+# 디자인 기준: DESIGN-pinterest.md — 따뜻한 크림색 중립 바탕, 흰 작업 영역, 강조색 빨강(#e60023) 하나는
+# 주요 버튼·선택 상태에만, 둥근 16px 모서리, 그림자 없음, 굵기(400→600→700)로 위계.
+# 글꼴: Pin Sans는 비공개 — 한글·영문·숫자를 한 글꼴로 맞추려고 Noto Sans KR 사용.
+# 주의: font에 URL 글꼴은 하나만(여러 개면 브라우저가 테마 전체를 무시함).
+
+[client]
+toolbarMode = "minimal"            # 오른쪽 위 Deploy 버튼 숨김
+
+[theme]
+base = "light"
+
+# 색
+primaryColor = "#e60023"           # primary — 주요 버튼·선택 상태에만
+backgroundColor = "#ffffff"        # canvas
+secondaryBackgroundColor = "#f6f6f3"  # surface-card — 입력칸·강조 배경(따뜻한 크림)
+textColor = "#211922"              # ink-soft — 따뜻한 기운의 검정
+linkColor = "#211922"
+borderColor = "#dadad3"            # hairline
+redColor = "#9e0a0a"               # error — 오류 메시지는 강조 빨강과 구분
+greenColor = "#103c25"             # success-deep
+greenBackgroundColor = "#c7f0da"   # success-pale
+blueColor = "#435ee5"              # focus-outer
+violetColor = "#6845ab"
+grayColor = "#62625b"              # mute
+
+# 글꼴
+font = "'Noto Sans KR':https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap"
+baseFontSize = 15
+headingFontSizes = ["28px", "22px", "18px", "16px", "14px", "12px"]
+headingFontWeights = [700, 600, 600, 600, 700, 500]
+metricValueFontSize = "28px"
+metricValueFontWeight = 700
+
+# 모서리 — 16px 하나로 (버튼·입력칸·카드)
+baseRadius = "16px"
+buttonRadius = "16px"
+
+# 표
+dataframeHeaderBackgroundColor = "#f6f6f3"
+dataframeHeaderTextColor = "#62625b"
+dataframeBorderColor = "#e5e5e0"   # hairline-soft
+
+# 그래프 기본 색 — 따뜻한 파스텔 (규칙별 색은 dashboard/labels.py RULE_COLORS)
+chartCategoricalColors = ["#ef8f9b", "#c9c5ba", "#f4b3bb", "#ddd9cf", "#f9d3d7", "#b3ada0", "#ebeae4"]
+
+# 사이드바 — 옅은 크림 (작업 영역과 부드럽게 구분)
+[theme.sidebar]
+backgroundColor = "#fbfbf9"        # surface-soft
+secondaryBackgroundColor = "#f0efea"
+textColor = "#211922"
+codeTextColor = "#211922"
+codeBackgroundColor = "#f0efea"
+borderColor = "#e5e5e0"
+primaryColor = "#e60023"
+linkColor = "#211922"

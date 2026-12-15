@@ -1,0 +1,136 @@
+{
+  "_설명": "데이터 설계서 v1.0의 손 계산 예시(T16). 숫자는 설계서 문서에서 그대로 옮겼고 코드로 만들지 않았다. 계산 엔진 결과가 이 값과 원 단위까지 같아야 한다.",
+  "rate_card": [
+    {"rate_id": "R001", "plan_id": "BASIC", "charge_item": "BASE_FEE", "unit": "MONTH", "unit_price": 30000, "included_qty": 0, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R002", "plan_id": "BASIC", "charge_item": "API_CALL", "unit": "CALL", "unit_price": 5, "included_qty": 10000, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R003", "plan_id": "BASIC", "charge_item": "STORAGE", "unit": "GB", "unit_price": 500, "included_qty": 10, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R004", "plan_id": "STANDARD", "charge_item": "BASE_FEE", "unit": "MONTH", "unit_price": 100000, "included_qty": 0, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R005", "plan_id": "STANDARD", "charge_item": "API_CALL", "unit": "CALL", "unit_price": 4, "included_qty": 50000, "effective_from": "2024-01-01", "effective_to": "2026-07-31"},
+    {"rate_id": "R006", "plan_id": "STANDARD", "charge_item": "API_CALL", "unit": "CALL", "unit_price": 3, "included_qty": 50000, "effective_from": "2026-08-01", "effective_to": null},
+    {"rate_id": "R007", "plan_id": "STANDARD", "charge_item": "STORAGE", "unit": "GB", "unit_price": 400, "included_qty": 50, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R008", "plan_id": "PREMIUM", "charge_item": "BASE_FEE", "unit": "MONTH", "unit_price": 300000, "included_qty": 0, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R009", "plan_id": "PREMIUM", "charge_item": "API_CALL", "unit": "CALL", "unit_price": 3, "included_qty": 200000, "effective_from": "2024-01-01", "effective_to": null},
+    {"rate_id": "R010", "plan_id": "PREMIUM", "charge_item": "STORAGE", "unit": "GB", "unit_price": 300, "included_qty": 200, "effective_from": "2024-01-01", "effective_to": null}
+  ],
+  "examples": [
+    {
+      "id": "3.3",
+      "title": "정상 청구 — STANDARD, 할인 10%, 2026-09",
+      "source": {"plan_id": "STANDARD", "usage_month": "2026-09", "discount_pct": 10, "usage": {"API_CALL": 182350, "STORAGE": 78}},
+      "correct": {
+        "rate_ids": {"BASE_FEE": "R004", "API_CALL": "R006", "STORAGE": "R007"},
+        "billable_qty": {"BASE_FEE": 1, "API_CALL": 132350, "STORAGE": 28},
+        "line_amounts": {"BASE_FEE": 100000, "API_CALL": 397050, "STORAGE": 11200},
+        "base_fee": 100000, "usage_fee": 408250, "subtotal": 508250, "discount": 50825, "supply": 457425, "vat": 45742, "total": 503167
+      }
+    },
+    {
+      "id": "3.8",
+      "title": "요율 오류 정정 — 3.3과 같은 고객, 인하 전 단가 4원 적용",
+      "source": {"plan_id": "STANDARD", "usage_month": "2026-09", "discount_pct": 10, "usage": {"API_CALL": 182350, "STORAGE": 78}},
+      "correct": {"subtotal": 508250, "discount": 50825, "supply": 457425, "vat": 45742, "total": 503167},
+      "billed": {
+        "discount_pct": 10,
+        "lines": [
+          {"charge_item": "BASE_FEE", "qty": 1, "included_qty": 0, "unit_price": 100000},
+          {"charge_item": "API_CALL", "qty": 182350, "included_qty": 50000, "unit_price": 4},
+          {"charge_item": "STORAGE", "qty": 78, "included_qty": 50, "unit_price": 400}
+        ],
+        "line_amounts": {"BASE_FEE": 100000, "API_CALL": 529400, "STORAGE": 11200},
+        "subtotal": 640600, "discount": 64060, "supply": 576540, "vat": 57654, "total": 634194
+      },
+      "impact_amount": 131027,
+      "correction": {"supply": -119115, "vat": -11912, "total": -131027},
+      "_주의": "항목 차액 × (1 − 10%) × 1.1 = 131,026.5원이라 정정액(131,027원)과 다르다. 그래서 청구서 전체를 다시 계산해서 뺀다."
+    },
+    {
+      "id": "4.3",
+      "title": "사용량 오류 — STANDARD, 할인 0%, 2026-08, API 사용량 2배 청구",
+      "source": {"plan_id": "STANDARD", "usage_month": "2026-08", "discount_pct": 0, "usage": {"API_CALL": 95000, "STORAGE": 40}},
+      "correct": {
+        "rate_ids": {"BASE_FEE": "R004", "API_CALL": "R006", "STORAGE": "R007"},
+        "line_amounts": {"BASE_FEE": 100000, "API_CALL": 135000, "STORAGE": 0},
+        "supply": 235000, "vat": 23500, "total": 258500
+      },
+      "billed": {
+        "discount_pct": 0,
+        "lines": [
+          {"charge_item": "BASE_FEE", "qty": 1, "included_qty": 0, "unit_price": 100000},
+          {"charge_item": "API_CALL", "qty": 190000, "included_qty": 50000, "unit_price": 3},
+          {"charge_item": "STORAGE", "qty": 40, "included_qty": 50, "unit_price": 400}
+        ],
+        "line_amounts": {"BASE_FEE": 100000, "API_CALL": 420000, "STORAGE": 0},
+        "supply": 520000, "vat": 52000, "total": 572000
+      },
+      "impact_amount": 313500
+    },
+    {
+      "id": "4.4",
+      "title": "중복 청구 — BASIC, 할인 0%, API 항목 2회 청구",
+      "source": {"plan_id": "BASIC", "usage_month": "2026-09", "discount_pct": 0, "usage": {"API_CALL": 25000, "STORAGE": 12}},
+      "correct": {
+        "rate_ids": {"BASE_FEE": "R001", "API_CALL": "R002", "STORAGE": "R003"},
+        "line_amounts": {"BASE_FEE": 30000, "API_CALL": 75000, "STORAGE": 1000},
+        "subtotal": 106000, "vat": 10600, "total": 116600
+      },
+      "billed": {
+        "discount_pct": 0,
+        "lines": [
+          {"charge_item": "BASE_FEE", "qty": 1, "included_qty": 0, "unit_price": 30000},
+          {"charge_item": "API_CALL", "qty": 25000, "included_qty": 10000, "unit_price": 5},
+          {"charge_item": "STORAGE", "qty": 12, "included_qty": 10, "unit_price": 500},
+          {"charge_item": "API_CALL", "qty": 25000, "included_qty": 10000, "unit_price": 5}
+        ],
+        "subtotal": 181000, "vat": 18100, "total": 199100
+      },
+      "impact_amount": 82500
+    },
+    {
+      "id": "4.5",
+      "title": "과소 청구 — PREMIUM, 계약 할인 5%인데 15% 적용",
+      "source": {"plan_id": "PREMIUM", "usage_month": "2026-09", "discount_pct": 5, "usage": {"API_CALL": 260000, "STORAGE": 230}},
+      "correct": {
+        "rate_ids": {"BASE_FEE": "R008", "API_CALL": "R009", "STORAGE": "R010"},
+        "line_amounts": {"BASE_FEE": 300000, "API_CALL": 180000, "STORAGE": 9000},
+        "subtotal": 489000, "discount": 24450, "supply": 464550, "vat": 46455, "total": 511005
+      },
+      "billed": {
+        "discount_pct": 15,
+        "lines": [
+          {"charge_item": "BASE_FEE", "qty": 1, "included_qty": 0, "unit_price": 300000},
+          {"charge_item": "API_CALL", "qty": 260000, "included_qty": 200000, "unit_price": 3},
+          {"charge_item": "STORAGE", "qty": 230, "included_qty": 200, "unit_price": 300}
+        ],
+        "subtotal": 489000, "discount": 73350, "supply": 415650, "vat": 41565, "total": 457215
+      },
+      "impact_amount": -53790,
+      "discount_difference": 48900
+    },
+    {
+      "id": "4.7",
+      "title": "결제 불일치(이중 결제) — 청구 금액은 3.3과 같고, 같은 금액이 두 번 결제됨",
+      "source": {"plan_id": "STANDARD", "usage_month": "2026-09", "discount_pct": 10, "usage": {"API_CALL": 182350, "STORAGE": 78}},
+      "correct": {"total": 503167},
+      "payments": [
+        {"payment_date": "2026-10-20", "payment_method": "CARD", "payment_amount": 503167, "payment_status": "SUCCESS"},
+        {"payment_date": "2026-10-21", "payment_method": "BANK_TRANSFER", "payment_amount": 503167, "payment_status": "SUCCESS"}
+      ],
+      "paid_amount": 1006334,
+      "payment_difference": 503167,
+      "_주의": "결제 대사 부분은 S6(정산·대사 엔진) 테스트에서 사용한다."
+    },
+    {
+      "id": "4.8",
+      "title": "실사용 급증(정상 청구) — STANDARD, 할인 0%, 9월 → 10월",
+      "previous": {
+        "source": {"plan_id": "STANDARD", "usage_month": "2026-09", "discount_pct": 0, "usage": {"API_CALL": 80000, "STORAGE": 45}},
+        "correct": {"line_amounts": {"BASE_FEE": 100000, "API_CALL": 90000, "STORAGE": 0}, "total": 209000}
+      },
+      "source": {"plan_id": "STANDARD", "usage_month": "2026-10", "discount_pct": 0, "usage": {"API_CALL": 260000, "STORAGE": 60}},
+      "correct": {"line_amounts": {"BASE_FEE": 100000, "API_CALL": 630000, "STORAGE": 4000}, "supply": 734000, "vat": 73400, "total": 807400},
+      "ratio_pct_floor": 386,
+      "increase": 598400,
+      "api_change_pct": 225
+    }
+  ]
+}
