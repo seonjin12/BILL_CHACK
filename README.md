@@ -49,7 +49,8 @@
 - 정상 청구서 1,172건 중 잘못 찾은 건 **0건**
 - 실제로 사용량이 급증한 정상 청구 10건은 오류가 아니라 **경고(R07)** 로 구분
 - 이의제기 결론 **15/15**, 정정 금액 **40/40** 일치
-- 정정 40건 중 **32건은 고객이 이의제기하지 않은 오류**: 감액 30건(−8,074,903원), 추가 청구 10건(+330,130원)
+- 정정 40건: 감액 30건(−8,074,903원), 추가 청구 10건(+330,130원)
+- 이 중 **32건은 고객이 이의제기하지 않은 오류**
 
 100%는 **직접 설계한 가상 데이터에 넣은 오류를 규칙이 모두 찾았다**는 뜻입니다. 실제 데이터에서의 성능을 뜻하지 않습니다.
 
@@ -104,9 +105,16 @@ flowchart TB
 
 ## 실행 방법 (Windows PowerShell)
 
-**준비물:** Python 3.13, Docker Desktop(켜 둔 상태). 모든 명령은 `billing_check` 폴더에서 실행합니다.
+**준비물:** Git, Python 3.13, Docker Desktop(켜 둔 상태). 2단계부터는 모두 내려받은 `BILL_CHACK` 폴더에서 실행합니다.
 
-**1. 라이브러리 설치**
+**1. 내려받기**
+
+```powershell
+git clone https://github.com/seonjin12/BILL_CHACK.git
+cd BILL_CHACK
+```
+
+**2. 라이브러리 설치**
 
 ```powershell
 py -3.13 -m venv .venv
@@ -116,37 +124,37 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-**2. DB 비밀번호 설정.** 복사한 `.env`를 열어 `change_me` 세 곳을 같은 비밀번호로 바꿉니다.
+**3. DB 비밀번호 설정.** 복사한 `.env`를 열어 `change_me` 세 곳을 같은 비밀번호로 바꿉니다.
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-**3. DB 실행**
+**4. DB 실행**
 
 ```powershell
 docker compose up -d --wait
 ```
 
-**4. 가상 데이터 생성**
+**5. 가상 데이터 생성**
 
 ```powershell
 python scripts\generate_data.py
 ```
 
-**5. 시연 상태 만들기.** 개발 DB를 비우고 적재와 탐지까지 실행합니다.
+**6. 시연 상태 만들기.** 개발 DB를 비우고 적재와 탐지까지 실행합니다.
 
 ```powershell
 python scripts\prepare_demo.py --yes
 ```
 
-**6. 대시보드 실행.** http://localhost:8502 로 접속합니다. 처음 실행할 때 터미널이 이메일을 물으면 비워 두고 Enter를 누릅니다.
+**7. 대시보드 실행.** http://localhost:8502 로 접속합니다. 처음 실행할 때 터미널이 이메일을 물으면 비워 두고 Enter를 누릅니다.
 
 ```powershell
 streamlit run dashboard\app.py --server.port 8502
 ```
 
-**7. 테스트.** 새 터미널에서 가상환경을 켜고 실행합니다.
+**8. 테스트.** 새 터미널에서 가상환경을 켜고 실행합니다.
 
 ```powershell
 pytest
