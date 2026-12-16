@@ -1,7 +1,7 @@
 # BILLING CHECK 사용법
 
 명령별 자세한 설명이다. 처음 설치하고 실행하는 순서는 [README](../README.md#실행-방법-windows-powershell)에 있다.
-모든 명령은 `billing_check` 폴더에서 가상환경을 켠 뒤 실행한다.
+모든 명령은 내려받은 프로젝트 폴더(`README.md`가 있는 곳)에서 가상환경을 켠 뒤 실행한다.
 
 ## 자주 막히는 곳
 
@@ -49,7 +49,7 @@ python scripts\validate_data.py
 
 ## 데이터베이스 (PostgreSQL, Docker)
 
-Docker Desktop을 켠 뒤 billing_check 폴더에서 실행한다. 비밀번호는 `.env`에만 있다(`.env.example`을 복사해 만든다).
+Docker Desktop을 켠 뒤 프로젝트 폴더에서 실행한다. 비밀번호는 `.env`에만 있다(`.env.example`을 복사해 만든다).
 
 ```powershell
 docker compose up -d --wait
