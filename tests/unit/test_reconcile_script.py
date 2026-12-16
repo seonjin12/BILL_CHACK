@@ -21,10 +21,10 @@ def test_file_source_writes_report_and_keeps_data(saved_output, tmp_path):
     before = {p.name: p.read_bytes() for p in (out / "app_data").iterdir()}
     r = run("--output", str(out))
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "완납 568, 납부 대기 44, 미결제 8, 결제 부족 3, 결제 초과 3" in r.stdout
+    assert "완납 1,176, 납부 대기 46, 미결제 16, 결제 부족 6, 결제 초과 6" in r.stdout
     report = (out / "reports" / "reconciliation_report.md").read_text(encoding="utf-8")
-    assert "확인이 필요한 청구서 (14건" in report
-    assert "INV-202608-00048" in report  # 미결제 예
+    assert "확인이 필요한 청구서 (28건" in report
+    assert "INV-202609-00100" in report  # 미결제 예
     assert "scenario" not in report and "expected" not in report  # 정답 정보 없음
     assert {p.name: p.read_bytes() for p in (out / "app_data").iterdir()} == before
 

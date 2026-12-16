@@ -72,8 +72,8 @@ CONTRACT_COLUMNS = [
 # ---------------------------------------------------------------------------
 
 EXISTING_SIGNUP_FROM = date(2024, 1, 1)
-EXISTING_SIGNUP_TO = date(2026, 3, 31)  # 기존 고객의 첫 계약은 늦어도 2026-04-01 시작
-LAST_PRE_PERIOD_START = date(2026, 4, 1)  # '기간 전부터 유지' 계약의 가장 늦은 시작일
+EXISTING_SIGNUP_TO = date(2025, 9, 30)  # 기존 고객의 첫 계약은 늦어도 2025-10-01 시작
+LAST_PRE_PERIOD_START = date(2025, 10, 1)  # '기간 전부터 유지' 계약의 가장 늦은 시작일
 
 # 가상 회사명 재료. 실존 기업을 흉내 내지 않도록 흔한 순우리말 + 업종어 조합만 쓴다.
 NAME_PREFIXES = [

@@ -26,8 +26,8 @@ from billing_check.generator.quality import load_ground_truth, run_quality_check
 from billing_check.generator.writer import load_approved
 
 EXPECTED_COUNTS = {
-    "customers": 100, "plans": 3, "plan_rates": 10, "staff": 5, "contracts": 115, "usage_records": 1252,
-    "invoices": 626, "invoice_lines": 1883, "payments": 601, "disputes": 15, "detection_results": 0,
+    "customers": 100, "plans": 3, "plan_rates": 10, "staff": 5, "contracts": 115, "usage_records": 2500,
+    "invoices": 1250, "invoice_lines": 3760, "payments": 1243, "disputes": 15, "detection_results": 0,
     "corrections": 0, "status_history": 15,
 }
 
@@ -95,14 +95,14 @@ def test_intentional_error_data_is_in_db(loaded_db):
     q = loaded_db.execute
     assert q("""SELECT count(*) FROM invoice_lines l JOIN invoices i USING (invoice_id)
                 WHERE l.rate_id = 'R005' AND i.billing_period_start >= DATE '2026-08-01'""").fetchone()[0] == 8  # R01
-    assert q("SELECT count(*) FROM invoice_lines WHERE line_no = 4").fetchone()[0] == 5  # R03 중복 줄
+    assert q("SELECT count(*) FROM invoice_lines WHERE line_no = 4").fetchone()[0] == 10  # R03 중복 줄
     assert q("SELECT count(*) FROM invoices WHERE applied_discount_pct = 20").fetchone()[0] >= 1  # R04
     assert q("""SELECT count(*) FROM (SELECT invoice_id, charge_item FROM invoice_lines
-                GROUP BY 1, 2 HAVING count(*) > 1) d""").fetchone()[0] == 5
+                GROUP BY 1, 2 HAVING count(*) > 1) d""").fetchone()[0] == 10
 
 
 def test_view_rows(loaded_db):
-    assert loaded_db.execute("SELECT count(*) FROM v_invoice_overview").fetchone()[0] == 626
+    assert loaded_db.execute("SELECT count(*) FROM v_invoice_overview").fetchone()[0] == 1250
 
 
 # ---------------------------------------------------------------- DB가 막아야 하는 데이터
@@ -112,38 +112,38 @@ REJECTED = [
     ("FK: 없는 청구서", errors.ForeignKeyViolation,
      ["INSERT INTO payments VALUES ('PAYX', 'INV-209912-99999', DATE '2026-06-10', 1000, 'CARD', 'SUCCESS')"]),
     ("음수 결제 금액", errors.CheckViolation,
-     ["INSERT INTO payments VALUES ('PAYX', 'INV-202605-00001', DATE '2026-06-10', -1, 'CARD', 'SUCCESS')"]),
+     ["INSERT INTO payments VALUES ('PAYX', 'INV-202511-00001', DATE '2026-06-10', -1, 'CARD', 'SUCCESS')"]),
     ("허용되지 않은 상태 코드", errors.CheckViolation,
      ["UPDATE payments SET payment_status = 'LOST' WHERE payment_id = 'PAY0000001'"]),
     ("같은 계약·월 청구서 2건", errors.UniqueViolation,
      ["""INSERT INTO invoices SELECT 'INV-DUP', contract_id, billing_period_start, billing_period_end, invoice_date, due_date,
          base_fee_amount, usage_fee_amount, subtotal_amount, applied_discount_pct, discount_amount, supply_amount,
-         vat_amount, total_amount, invoice_status, issued_at FROM invoices WHERE invoice_id = 'INV-202605-00001'"""]),
+         vat_amount, total_amount, invoice_status, issued_at FROM invoices WHERE invoice_id = 'INV-202511-00001'"""]),
     ("같은 계약·유형·월 사용량 2행", errors.UniqueViolation,
      ["""INSERT INTO usage_records SELECT 'UX', contract_id, usage_type, usage_period_start, usage_period_end, quantity,
          collected_at FROM usage_records WHERE usage_id = 'U000001'"""]),
     ("줄 금액 산식 위반", errors.CheckViolation,
      ["UPDATE invoice_lines SET line_amount = line_amount + 1 WHERE line_id = 'IL0000001'"]),
     ("부가세 산식 위반", errors.CheckViolation,
-     ["UPDATE invoices SET vat_amount = vat_amount + 1, total_amount = total_amount + 1 WHERE invoice_id = 'INV-202605-00001'"]),
+     ["UPDATE invoices SET vat_amount = vat_amount + 1, total_amount = total_amount + 1 WHERE invoice_id = 'INV-202511-00001'"]),
     ("계약 할인율 허용값 위반(20%)", errors.CheckViolation,
      ["UPDATE contracts SET discount_pct = 20 WHERE contract_id = 'CT00001'"]),
     ("요율 기간 겹침", errors.ExclusionViolation,
      ["UPDATE plan_rates SET effective_to = NULL WHERE rate_id = 'R005'"]),
     ("승인자 = 요청자", errors.CheckViolation, [
-        """INSERT INTO detection_results VALUES ('DETX', 'RUN-X', 'R01', 'INV-202608-00069', NULL, 'RATE_MISMATCH', 'ERROR',
-           '3', '4', 41927, '{}'::jsonb, TIMESTAMP '2026-11-20 09:00:00', 'OPEN')""",
-        """INSERT INTO corrections VALUES ('CORX', 'INV-202608-00069', NULL, 'DETX', 242460, 24246, 266706, 204345, 20434,
-           224779, -41927, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'APPROVED', 'S01', TIMESTAMP '2026-11-20 10:00:00',
+        """INSERT INTO detection_results VALUES ('DETX', 'RUN-X', 'R01', 'INV-202608-00055', NULL, 'RATE_MISMATCH', 'ERROR',
+           '3', '4', 84424, '{}'::jsonb, TIMESTAMP '2026-11-20 09:00:00', 'OPEN')""",
+        """INSERT INTO corrections VALUES ('CORX', 'INV-202608-00055', NULL, 'DETX', 428595, 42859, 471454, 351846, 35184,
+           387030, -84424, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'APPROVED', 'S01', TIMESTAMP '2026-11-20 10:00:00',
            'S01', TIMESTAMP '2026-11-20 11:00:00')""",
     ]),
     ("한 청구서에 '요청' 정정 2건", errors.UniqueViolation, [
-        """INSERT INTO detection_results VALUES ('DETX', 'RUN-X', 'R01', 'INV-202608-00069', NULL, 'RATE_MISMATCH', 'ERROR',
-           '3', '4', 41927, '{}'::jsonb, TIMESTAMP '2026-11-20 09:00:00', 'OPEN')""",
-        """INSERT INTO corrections VALUES ('CORX1', 'INV-202608-00069', NULL, 'DETX', 242460, 24246, 266706, 204345, 20434,
-           224779, -41927, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'REQUESTED', 'S01', TIMESTAMP '2026-11-20 10:00:00', NULL, NULL)""",
-        """INSERT INTO corrections VALUES ('CORX2', 'INV-202608-00069', NULL, 'DETX', 242460, 24246, 266706, 204345, 20434,
-           224779, -41927, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'REQUESTED', 'S02', TIMESTAMP '2026-11-20 10:05:00', NULL, NULL)""",
+        """INSERT INTO detection_results VALUES ('DETX', 'RUN-X', 'R01', 'INV-202608-00055', NULL, 'RATE_MISMATCH', 'ERROR',
+           '3', '4', 84424, '{}'::jsonb, TIMESTAMP '2026-11-20 09:00:00', 'OPEN')""",
+        """INSERT INTO corrections VALUES ('CORX1', 'INV-202608-00055', NULL, 'DETX', 428595, 42859, 471454, 351846, 35184,
+           387030, -84424, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'REQUESTED', 'S01', TIMESTAMP '2026-11-20 10:00:00', NULL, NULL)""",
+        """INSERT INTO corrections VALUES ('CORX2', 'INV-202608-00055', NULL, 'DETX', 428595, 42859, 471454, 351846, 35184,
+           387030, -84424, 'RATE_ERROR', 'x', 'NEXT_INVOICE_CREDIT', 'REQUESTED', 'S02', TIMESTAMP '2026-11-20 10:05:00', NULL, NULL)""",
     ]),
 ]
 
@@ -164,7 +164,7 @@ def test_duplicate_item_line_is_allowed(loaded_db):
         loaded_db.execute("""INSERT INTO invoice_lines SELECT 'ILX', invoice_id, 9, charge_item, rate_id, billed_qty,
                              applied_included_qty, billable_qty, applied_unit_price, line_amount
                              FROM invoice_lines WHERE line_id = 'IL0000002'""")
-        n = loaded_db.execute("SELECT count(*) FROM invoice_lines WHERE invoice_id = 'INV-202605-00001' AND charge_item = 'API_CALL'").fetchone()[0]
+        n = loaded_db.execute("SELECT count(*) FROM invoice_lines WHERE invoice_id = 'INV-202511-00001' AND charge_item = 'API_CALL'").fetchone()[0]
         assert n == 2
 
 
@@ -212,5 +212,5 @@ def test_reconcile_on_db_equals_files(loaded_db, saved_output, pipeline_data):
     import pandas as pd
 
     pd.testing.assert_frame_equal(db_result, file_result)
-    assert state_counts(db_result) == {"PAID": 568, "PENDING": 44, "UNPAID": 8, "SHORT": 3, "OVER": 3}
+    assert state_counts(db_result) == {"PAID": 1176, "PENDING": 46, "UNPAID": 16, "SHORT": 6, "OVER": 6}
     assert table_counts(loaded_db) == EXPECTED_COUNTS  # 대사는 DB를 바꾸지 않는다

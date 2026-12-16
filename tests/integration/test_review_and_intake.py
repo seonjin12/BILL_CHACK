@@ -18,8 +18,8 @@ from billing_check.history import recorder
 
 AS_OF = date(2026, 11, 20)
 AT = datetime(2026, 11, 20, 10)
-R07_ONLY, R07_WITH_ERROR, R02 = "DET000042", "DET000039", "DET000010"
-UNDISPUTED = "INV-202608-00019"  # 이의제기 없는 요율 오류 (−210,880원)
+R07_ONLY, R07_WITH_ERROR, R02 = "DET000075", "DET000086", "DET000013"
+UNDISPUTED = "INV-202608-00077"  # 이의제기 없는 요율 오류 (−229,559원)
 REQUEST = {"channel": "EMAIL", "dispute_type": "RATE_DOUBT", "customer_request": "요율을 확인해 주세요."}
 
 
@@ -85,7 +85,7 @@ def test_dismiss_refusals_change_nothing(db, detection_id, staff_id, at, reason,
 
 def test_all_billing_errors_are_blocked(db):
     ids = [r[0] for r in db.execute("SELECT detection_id FROM detection_results WHERE rule_code IN ('R01','R02','R03','R04')")]
-    assert len(ids) == 24 and all(review.dismiss_block(db, i) for i in ids)
+    assert len(ids) == 40 and all(review.dismiss_block(db, i) for i in ids)
 
 
 def test_pending_correction_blocks_dismiss(db):
@@ -113,7 +113,7 @@ def test_received_dispute_can_be_closed_with_correction(db, pipeline_data):
     """접수 → 진단 → 검토 → 정정 요청·승인 → 종결까지 이어진다."""
     did = disputes.receive(db, invoice_id=UNDISPUTED, received_at=AT, **REQUEST)
     d = diagnose(DiagnosisContext.from_db(db, AS_OF), did)
-    assert (d.needs_correction, d.correction_amount) == (True, -210_880)
+    assert (d.needs_correction, d.correction_amount) == (True, -229_559)
     disputes.start_review(db, did, "S01", AT)
     cid = corrections.request_correction(db, UNDISPUTED, d.detection_id, "S01", AT, data=data_from_db(db, AS_OF), dispute_id=did)
     corrections.approve(db, cid, "S04", AT)
@@ -127,7 +127,7 @@ def test_received_dispute_can_be_closed_with_correction(db, pipeline_data):
 
 @pytest.mark.parametrize(("change", "message"), [
     ({"invoice_id": "INV-999999-99999"}, "없습니다"),
-    ({"invoice_id": "INV-202610-00001"}, "DSP00010"),  # 미종결 이의제기가 있다
+    ({"invoice_id": "INV-202609-00064"}, "DSP00010"),  # 미종결 이의제기가 있다
     ({"customer_request": "  "}, "요청 내용"),
     ({"customer_request": "가" * 1001}, "요청 내용"),
     ({"channel": "FAX"}, "접수 경로"),
@@ -145,8 +145,10 @@ def test_receive_refusals_change_nothing(db, change, message):
 
 
 def test_usage_within_allowance_is_worded_not_miscalculated(db):
+    # 무료 제공량 안에서 쓴 청구서의 이의제기를 하나 접수해 확인한다 (STANDARD, 저장공간 36GB ≤ 50GB)
+    within = disputes.receive(db, invoice_id="INV-202607-00009", received_at=AT, **REQUEST)
     ctx = DiagnosisContext.from_db(db, AS_OF)
-    assert "저장공간 41GB, 무료 50GB 이내 = 0원" in diagnose(ctx, "DSP00001").customer_message
+    assert "저장공간 36GB, 무료 50GB 이내 = 0원" in diagnose(ctx, within).customer_message
     for did in ctx.disputes:
         for qty, free in re.findall(r"\(([\d,]+) − ([\d,]+)\) ×", diagnose(ctx, did).customer_message):
             assert int(qty.replace(",", "")) > int(free.replace(",", "")), did

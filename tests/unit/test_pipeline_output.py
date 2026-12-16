@@ -40,14 +40,14 @@ APP_TABLES = [
 ]
 EXPECTED_ROWS = {
     "app_data/customers.csv": 100, "app_data/plans.csv": 3, "app_data/plan_rates.csv": 10,
-    "app_data/contracts.csv": 115, "app_data/staff.csv": 5, "app_data/usage_records.csv": 1252,
-    "app_data/invoices.csv": 626, "app_data/invoice_lines.csv": 1883, "app_data/payments.csv": 601,
+    "app_data/contracts.csv": 115, "app_data/staff.csv": 5, "app_data/usage_records.csv": 2500,
+    "app_data/invoices.csv": 1250, "app_data/invoice_lines.csv": 3760, "app_data/payments.csv": 1243,
     "app_data/disputes.csv": 15, "app_data/status_history.csv": 15,
     "app_data/detection_results.csv": 0, "app_data/corrections.csv": 0,
-    "ground_truth/gt_invoice_labels.csv": 626, "ground_truth/gt_injections.csv": 235,
+    "ground_truth/gt_invoice_labels.csv": 1250, "ground_truth/gt_injections.csv": 402,
     "ground_truth/gt_dispute_expectations.csv": 15,
-    "ground_truth/baseline/usage_records.csv": 1252, "ground_truth/baseline/invoices.csv": 626,
-    "ground_truth/baseline/invoice_lines.csv": 1878, "ground_truth/baseline/payments.csv": 601,
+    "ground_truth/baseline/usage_records.csv": 2500, "ground_truth/baseline/invoices.csv": 1250,
+    "ground_truth/baseline/invoice_lines.csv": 3750, "ground_truth/baseline/payments.csv": 1245,
 }
 
 
@@ -111,8 +111,8 @@ def test_file_hash_equals_approved_fingerprint(out, approved, data):
 
 def test_injection_log_parts_equal_approved(out, approved):
     log = pd.read_csv(out / "ground_truth/gt_injections.csv", dtype=str, keep_default_na=False)
-    assert list(log["change_seq"].astype(int)) == list(range(1, 236))
-    billing, payments = log.iloc[:221].reset_index(drop=True), log.iloc[221:].reset_index(drop=True)
+    assert list(log["change_seq"].astype(int)) == list(range(1, 403))
+    billing, payments = log.iloc[:374].reset_index(drop=True), log.iloc[374:].reset_index(drop=True)
     assert frame_fingerprint(billing) == approved["tables"]["gt_injections_billing"]
     assert frame_fingerprint(payments) == approved["tables"]["gt_injections_payments"]
 
@@ -157,7 +157,7 @@ def test_meta_keys(meta):
     assert required <= set(meta)
     assert meta["master_seed"] == 20261120 and meta["as_of_date"] == "2026-11-20"
     assert "KST" in meta["timezone"]
-    assert meta["injection_ratio"]["pct"] == 6.87 and "테스트용" in meta["injection_ratio"]["note"]
+    assert meta["injection_ratio"]["pct"] == 6.24 and "테스트용" in meta["injection_ratio"]["note"]
     assert "generated_at" not in json.dumps(meta)  # 실행 일시는 메타에 없다 (G1)
 
 

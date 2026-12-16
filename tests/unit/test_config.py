@@ -24,7 +24,7 @@ class TestSettingsMatchDesign:
     def test_seed_and_dates(self, config):
         assert config.master_seed == 20261120
         assert config.as_of_date == date(2026, 11, 20)
-        assert config.usage_months == ("2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10")
+        assert config.usage_months == ("2025-11", "2025-12", *[f"2026-{m:02d}" for m in range(1, 11)])  # 12개월
         assert (config.invoice_day, config.due_day) == (5, 25)
 
     def test_customer_groups(self, config):
@@ -36,13 +36,13 @@ class TestSettingsMatchDesign:
     def test_monthly_invoices_from_group_rules(self, config):
         # 설계서 5.1.1 ④ 표: 그룹 규칙에서 계산한 값이 기준값과 같아야 한다
         planned = config.groups.planned_monthly_invoices(config.usage_months)
-        assert list(planned.values()) == [100, 102, 104, 106, 107, 107]
-        assert sum(planned.values()) == 626
+        assert list(planned.values()) == [100, 101, 102, 103, 103, 104, 104, 106, 106, 107, 107, 107]
+        assert sum(planned.values()) == 1250
 
     def test_expected_counts(self, config):
         e = config.expected
         assert (e.customers, e.contracts, e.invoices, e.invoice_lines, e.usage_records) == (
-            100, 115, 626, 1883, 1252,
+            100, 115, 1250, 3760, 2500,
         )
 
     def test_type_and_plan_distribution(self, config):
@@ -50,11 +50,11 @@ class TestSettingsMatchDesign:
         assert config.plan_contracts == {PlanId.BASIC: 57, PlanId.STANDARD: 40, PlanId.PREMIUM: 18}
 
     def test_scenario_counts(self, config):
-        # 설계서 4.9: 43건 / 626건 = 6.87% (테스트용 주입 비율)
-        assert config.total_injections == 43
-        assert round(config.total_injections / config.expected.invoices * 100, 2) == 6.87
+        # 설계서 4.9: 78건 / 1,250건 = 6.24% (테스트용 주입 비율)
+        assert config.total_injections == 78
+        assert round(config.total_injections / config.expected.invoices * 100, 2) == 6.24
         assert config.scenario_counts[ScenarioCode.RATE_ERROR] == 8
-        assert config.scenario_counts[ScenarioCode.UNPAID] == 8
+        assert config.scenario_counts[ScenarioCode.UNPAID] == 16
 
     def test_dispute_counts(self, config):
         # 설계서 5.6: 합계 15건, 과소 청구·미결제는 이의제기 없음
@@ -93,7 +93,7 @@ class TestValidationCatchesMistakes:
         assert any("청구서 기준값" in p for p in problems)
 
     def test_more_disputes_than_injections(self, config):
-        disputes = {**config.dispute_counts, ScenarioCode.DUPLICATE_CHARGE: 6}
+        disputes = {**config.dispute_counts, ScenarioCode.DUPLICATE_CHARGE: 11}
         problems = validate_generation_config(dataclasses.replace(config, dispute_counts=disputes))
         assert any("이의제기" in p for p in problems)
 

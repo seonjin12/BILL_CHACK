@@ -1,7 +1,7 @@
 """S3-e 결제 생성 + 미결제(R05)·결제 불일치(R06).
 
 1. 기준 결제: 고객은 받은 청구서 금액(오류 포함) 그대로 낸다. 기한이 지난 청구서는 모두 완납(T17)
-2. 수납 시나리오: 미결제 8건(자동이체 실패만 5, 결제 없음 3), 결제 불일치 6건(부분 납부 3, 이중 결제 3)
+2. 수납 시나리오: 미결제 16건(자동이체 실패만 10, 결제 없음 6), 결제 불일치 12건(부분 납부 6, 이중 결제 6)
 3. T23 변경 추적: 기준 결제 + 기록 = 최종 결제, 되돌리면 기준, 기록 누락 없음 (행 삭제 포함)
 4. 청구 데이터 불변: 수납 문제는 청구서를 고치지 않는다 (승인 조건 2)
 5. 정답 라벨: 결제 칸, 기대 수납 상태, 시나리오
@@ -127,8 +127,8 @@ class TestBaselinePayments:
 class TestScenarios:
     def test_counts_and_one_scenario_per_invoice(self, labels, stages):
         counts = labels["scenario_code"].value_counts()
-        assert counts[ScenarioCode.UNPAID] == 8 and counts[ScenarioCode.PAYMENT_MISMATCH] == 6
-        assert counts[ScenarioCode.NORMAL] == 626 - 29 - 14
+        assert counts[ScenarioCode.UNPAID] == 16 and counts[ScenarioCode.PAYMENT_MISMATCH] == 12
+        assert counts[ScenarioCode.NORMAL] == 1250 - 50 - 28
         before = stages["billing"].gt_invoice_labels.set_index("invoice_id")["scenario_code"]
         payment_ids = ids_of(labels, ScenarioCode.UNPAID) + ids_of(labels, ScenarioCode.PAYMENT_MISMATCH)
         assert (before[payment_ids] == ScenarioCode.NORMAL).all()  # 청구 시나리오 청구서와 겹치지 않음
@@ -146,11 +146,11 @@ class TestScenarios:
                 assert (rows["payment_status"] == PaymentStatus.FAILED).all()
                 assert (rows["payment_method"] == PaymentMethod.AUTO_DEBIT).all()
                 auto_failed += 1
-        assert (auto_failed, no_record) == (5, 3)
+        assert (auto_failed, no_record) == (10, 6)
 
     def test_partial_payment_is_half_floored_to_thousand(self, result, labels, invoices):
         short = labels[labels["expected_payment_state"] == PaymentState.SHORT]
-        assert len(short) == 3
+        assert len(short) == 6
         paid = success_sum(result.payments)
         for iid in short.index:
             total = invoices.at[iid, "total_amount"]
@@ -158,7 +158,7 @@ class TestScenarios:
 
     def test_double_payment_next_day_other_method(self, result, labels):
         over = labels[labels["expected_payment_state"] == PaymentState.OVER]
-        assert len(over) == 3
+        assert len(over) == 6
         for iid in over.index:
             rows = result.payments[(result.payments["invoice_id"] == iid) & (result.payments["payment_status"] == PaymentStatus.SUCCESS)].sort_values("payment_date")
             assert len(rows) == 2
@@ -167,12 +167,12 @@ class TestScenarios:
             assert rows["payment_date"].iloc[1] == rows["payment_date"].iloc[0] + timedelta(days=1)
 
     def test_examples_by_hand(self, labels):
-        # 부분 납부: 700,526 × 0.5 = 350,263 → 천 원 단위 버림 350,000 → 차액 −350,526
-        assert labels.loc["INV-202609-00055", ["actual_paid_amount", "payment_error_amount"]].tolist() == [350_000, -350_526]
-        # 이중 결제: 164,516 × 2 = 329,032 → 초과 164,516
-        assert labels.loc["INV-202605-00010", ["actual_paid_amount", "payment_error_amount"]].tolist() == [329_032, 164_516]
-        # 미결제: 1,602,720원 전액 미수
-        assert labels.loc["INV-202608-00048", ["actual_paid_amount", "payment_error_amount"]].tolist() == [0, -1_602_720]
+        # 부분 납부: 216,700 × 0.5 = 108,350 → 천 원 단위 버림 108,000 → 차액 −108,700
+        assert labels.loc["INV-202512-00079", ["actual_paid_amount", "payment_error_amount"]].tolist() == [108_000, -108_700]
+        # 이중 결제: 118,928 × 2 = 237,856 → 초과 118,928
+        assert labels.loc["INV-202608-00037", ["actual_paid_amount", "payment_error_amount"]].tolist() == [237_856, 118_928]
+        # 미결제: 902,964원 전액 미수
+        assert labels.loc["INV-202609-00100", ["actual_paid_amount", "payment_error_amount"]].tolist() == [0, -902_964]
 
 
 # ---------------------------------------------------------------------------
@@ -201,7 +201,7 @@ class TestT23Payments:
         log, prev = result.gt_injections, stages["billing"].gt_injections
         assert list(log.columns) == CHANGE_COLUMNS
         assert list(log["change_seq"]) == list(range(len(prev) + 1, len(prev) + len(log) + 1))
-        assert sorted(log["injection_id"].unique()) == [f"INJ{i:03d}" for i in range(30, 44)]
+        assert sorted(log["injection_id"].unique()) == [f"INJ{i:03d}" for i in range(51, 79)]
         assert (log["target_table"] == "payments").all()
 
 
@@ -221,7 +221,7 @@ class TestBillingUntouched:
         before = stages["billing"].gt_invoice_labels.set_index("invoice_id")
         for col in ["is_billing_error", "correct_total_amount", "billed_total_amount", "billing_error_amount", "calculation_basis"]:
             pd.testing.assert_series_equal(labels[col], before[col], check_names=False)
-        assert labels["is_billing_error"].sum() == 24
+        assert labels["is_billing_error"].sum() == 40
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +256,7 @@ class TestPaymentLabels:
     def test_payment_error_flags(self, labels):
         err = labels[labels["is_payment_error"] == True]
         assert set(err["scenario_code"]) == {ScenarioCode.UNPAID, ScenarioCode.PAYMENT_MISMATCH}
-        assert len(err) == 14
+        assert len(err) == 28
         ok = labels[labels["is_payment_error"] == False]
         assert (ok["payment_error_amount"] == 0).all()  # 기한 전 납부 대기도 오류 금액 0
         assert (labels.loc[ids_of(labels, ScenarioCode.UNPAID), "payment_error_amount"] < 0).all()
@@ -266,7 +266,7 @@ class TestPaymentLabels:
         assert (labels.loc[ids_of(labels, ScenarioCode.PAYMENT_MISMATCH), "expected_rule"] == RuleCode.R06).all()
 
     def test_pending_count(self, labels):
-        assert (labels["expected_payment_state"] == PaymentState.PENDING).sum() == 44
+        assert (labels["expected_payment_state"] == PaymentState.PENDING).sum() == 46
 
 
 class TestReproducibility:
@@ -303,8 +303,8 @@ class TestPaymentMethodPolicy:
         other = final[final["payment_method"] != expected]
         log = result.gt_injections
         inserted = set(log.loc[(log["change_type"] == INSERT) & (log["scenario_code"] == ScenarioCode.PAYMENT_MISMATCH), "target_id"])
-        assert set(other["payment_id"]) == inserted  # 다른 수단 = 이중 결제로 추가된 거래 3건뿐
-        assert len(inserted) == 3
+        assert set(other["payment_id"]) == inserted  # 다른 수단 = 이중 결제로 추가된 거래 6건뿐
+        assert len(inserted) == 6
 
     def test_double_payment_first_transaction_uses_contract_method(self, result, labels, invoices, contract_method):
         log = result.gt_injections

@@ -210,7 +210,7 @@ class TestBrokenData:
         tables["invoices"] = inv.drop(index=5).reset_index(drop=True)
         f = failing(tables, ctx)
         assert {"T09", "T20"} <= set(f) <= {"T04", "T09", "T20"}  # 청구 상세·결제가 없는 청구서를 가리키면 T04도
-        assert missing.split("-")[1][:4] == "2026"
+        assert missing.split("-")[1][:4] == "2025"
 
     def test_t10_usage_period_not_whole_month(self, tables, ctx):
         u = tables["usage_records"]
@@ -263,5 +263,5 @@ class TestDetectionScenariosAreNotIntegrityViolations:
         # 구 요율·사용량 오류·중복 줄·할인 오적용이 들어 있어도 무결성은 통과해야 한다 — 그건 탐지(S7)의 일
         lines = clean.tables["invoice_lines"]
         assert (lines["rate_id"] == "R005").sum() > 0
-        assert (lines["line_no"] == 4).sum() == 5
+        assert (lines["line_no"] == 4).sum() == 10
         assert all(r.passed for r in run_integrity_checks(clean, IntegrityContext.from_config(pipeline_data.config)))

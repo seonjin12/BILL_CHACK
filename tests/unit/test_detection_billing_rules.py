@@ -265,7 +265,7 @@ def labels(saved_output):
 
 def test_real_counts(real):
     _, results = real
-    assert {k: len(v) for k, v in results.items()} == {"R01": 8, "R02": 6, "R03": 5, "R04": 5}
+    assert {k: len(v) for k, v in results.items()} == {"R01": 8, "R02": 12, "R03": 10, "R04": 10}
 
 
 @pytest.mark.parametrize("code", list(SCENARIO))
@@ -282,7 +282,7 @@ def test_real_no_false_positive_and_exact_recalculation(real, labels):
     data, results = real
     flagged = {f.invoice_id for v in results.values() for f in v}
     billing_errors = set(labels.index[labels["is_billing_error"] == "True"])
-    assert flagged == billing_errors and len(billing_errors) == 24
+    assert flagged == billing_errors and len(billing_errors) == 40
     for iid, view in data.views.items():  # 오류가 없는 청구서는 재계산 금액이 1원도 다르지 않다
         if iid not in billing_errors:
             assert view.impact == 0, iid

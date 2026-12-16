@@ -47,7 +47,7 @@ class ConfigError(ValueError):
 
 
 def month_range(first: str, last: str) -> tuple[str, ...]:
-    """first부터 last까지의 월 목록. 예) ("2026-05", "2026-06", ...)"""
+    """first부터 last까지의 월 목록. 예) ("2025-11", "2025-12", ...)"""
     year, month = (int(x) for x in first.split("-"))
     end_year, end_month = (int(x) for x in last.split("-"))
     months = []
@@ -190,8 +190,8 @@ def validate_generation_config(c: GenerationConfig) -> list[str]:
 
     if not isinstance(c.as_of_date, date):
         problems.append("as_of_date는 날짜(YYYY-MM-DD)여야 합니다")
-    if len(c.usage_months) != 6:
-        problems.append(f"데이터 기간은 6개월이어야 합니다 (현재 {len(c.usage_months)}개월)")
+    if len(c.usage_months) != 12:
+        problems.append(f"데이터 기간은 12개월이어야 합니다 (현재 {len(c.usage_months)}개월)")
     if not (1 <= c.invoice_day < c.due_day <= 28):
         problems.append("청구일 < 납부기한이어야 하고, 모든 달에 있는 날짜(1~28일)여야 합니다")
 

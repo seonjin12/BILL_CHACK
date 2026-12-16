@@ -180,7 +180,7 @@ def test_real_15_match_expectations(real, saved_output):
     assert status.passed
     counts = pd.Series([d.conclusion.value for d in real.values()]).value_counts().to_dict()
     assert counts == {"CORRECTION_REQUIRED": 8, "NO_BILLING_ERROR": 6, "OVERPAYMENT_REFUND": 1}
-    assert real["DSP00001"].dispute_type == "AMOUNT_HIGH" and real["DSP00001"].reason_code == "USAGE_ERROR"
+    assert real["DSP00015"].dispute_type == "AMOUNT_HIGH" and real["DSP00015"].reason_code == "USAGE_ERROR"
 
 
 # ---------------------------------------------------------------- 이의제기 채점

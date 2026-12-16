@@ -17,7 +17,7 @@ from billing_check.detection.finding import Finding
 from billing_check.detection.runner import run_and_save
 from billing_check.generator.quality import load_ground_truth, run_quality_checks
 
-PER_RULE = {"R01": 8, "R02": 6, "R03": 5, "R04": 5, "R05": 8, "R06": 6, "R07": 9}
+PER_RULE = {"R01": 8, "R02": 12, "R03": 10, "R04": 10, "R05": 16, "R06": 12, "R07": 20}
 
 
 @pytest.fixture(scope="module")
@@ -43,12 +43,12 @@ def rows(conn, run_id):
 def test_first_and_second_run_are_appended(db, runs):
     before, first, second = runs
     assert (first.run_id, second.run_id) == ("RUN-20261120-01", "RUN-20261120-02")
-    assert (first.detection_ids[0], first.detection_ids[-1]) == ("DET000001", "DET000047")
-    assert (second.detection_ids[0], second.detection_ids[-1]) == ("DET000048", "DET000094")
+    assert (first.detection_ids[0], first.detection_ids[-1]) == ("DET000001", "DET000088")
+    assert (second.detection_ids[0], second.detection_ids[-1]) == ("DET000089", "DET000176")
     assert repository.run_ids(db) == ["RUN-20261120-01", "RUN-20261120-02"]
     assert repository.run_summary(db, first.run_id) == PER_RULE == repository.run_summary(db, second.run_id)
     after = table_counts(db)
-    assert after["detection_results"] == 94
+    assert after["detection_results"] == 176
     assert {k: v for k, v in after.items() if k != "detection_results"} == {
         k: v for k, v in before.items() if k != "detection_results"}  # 탐지는 다른 표를 바꾸지 않는다
 

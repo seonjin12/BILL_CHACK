@@ -56,6 +56,11 @@ def choose_user(at, staff_id):
     assert not at.exception, at.exception
 
 
+def choose_period(at, start, end):
+    at.selectbox(key="pick_start").set_value(start).run()
+    at.selectbox(key="pick_end").set_value(end).run()
+
+
 def hashes(conn):
     return {t: hashlib.sha256(export_table_csv(conn, t)).hexdigest() for t in ORIGINAL}
 
@@ -66,25 +71,25 @@ def hashes(conn):
 def test_queries_on_demo_state(db):
     run = latest_run(db)
     summary = overview.rule_summary(db, run).set_index("rule_code")
-    assert summary["invoices"].to_dict() == {"R01": 8, "R02": 6, "R03": 5, "R04": 5, "R05": 8, "R06": 6, "R07": 9}
-    assert int(summary.loc[["R01", "R02", "R03", "R04"], "impact_amount"].sum()) == 3_475_844
-    assert overview.monthly_trend(db, run)["invoices"].sum() == 47
-    # ERROR 38건 중 이의제기가 있는 청구서의 9건(청구 오류 8 + 이중 결제 1)을 뺀 29건
-    assert len(overview.undisputed_errors(db, run)) == 38 - 9 == 29
+    assert summary["invoices"].to_dict() == {"R01": 8, "R02": 12, "R03": 10, "R04": 10, "R05": 16, "R06": 12, "R07": 20}
+    assert int(summary.loc[["R01", "R02", "R03", "R04"], "impact_amount"].sum()) == 7_744_773
+    assert overview.monthly_trend(db, run)["invoices"].sum() == 88
+    # ERROR 68건 중 이의제기가 있는 청구서의 9건(청구 오류 8 + 이중 결제 1)을 뺀 59건
+    assert len(overview.undisputed_errors(db, run)) == 68 - 9 == 59
     work = overview.workload(db, run)
-    assert work["disputes"] == {"RECEIVED": 15} and work["corrections"] == {} and work["detections"] == {"OPEN": 47}
-    assert len(workflow.uncorrected_errors(db, run)) == 24
+    assert work["disputes"] == {"RECEIVED": 15} and work["corrections"] == {} and work["detections"] == {"OPEN": 88}
+    assert len(workflow.uncorrected_errors(db, run)) == 40
     assert next_action_time(db, AS_OF) == datetime(2026, 11, 20, 9, 1)  # 탐지 09:00 다음 1분
 
 
 def test_invoice_evidence_matches_recalculation(db):
     from billing_check.detection.runner import data_from_db
 
-    ev = invoice.invoice_evidence(db, data_from_db(db, AS_OF), "INV-202610-00001", latest_run(db))
+    ev = invoice.invoice_evidence(db, data_from_db(db, AS_OF), "INV-202604-00017", latest_run(db))
     comp = ev.item_comparison.set_index("charge_item")
-    assert (comp.loc["BASE_FEE", "billed_lines"], comp.loc["BASE_FEE", "difference"]) == (2, 300_000)  # 기본료 중복 줄
-    assert ev.impact == ev.billed_total - ev.recalculated_total == 280_500
-    assert ev.amounts.set_index("name").loc["total", "difference"] == 280_500
+    assert (comp.loc["BASE_FEE", "billed_lines"], comp.loc["BASE_FEE", "difference"]) == (2, 30_000)  # 기본료 중복 줄
+    assert ev.impact == ev.billed_total - ev.recalculated_total == 33_000
+    assert ev.amounts.set_index("name").loc["total", "difference"] == 33_000
     assert ev.detections["rule_code"].tolist() == ["R03"]
 
 
@@ -114,27 +119,27 @@ def test_four_pages_open(app):
 
 
 def test_click_through_correction_flow(app, db):
-    """탐지 확인 → 청구서 근거 → 이의제기 진단 → 정정 요청 → 승인 → 정정 후 종결 (DSP00005, 요율 오류)."""
+    """탐지 확인 → 청구서 근거 → 이의제기 진단 → 정정 요청 → 승인 → 정정 후 종결 (DSP00011, 요율 오류)."""
     before = hashes(db)
     history_before = db.execute("SELECT count(*) FROM status_history").fetchone()[0]
 
     app.switch_page("app_pages/invoice.py").run()
-    app.selectbox(key="invoice_id").set_value("INV-202609-00102").run()
+    app.selectbox(key="invoice_id").set_value("INV-202609-00077").run()
     assert not app.exception
     assert any("요율" in m.value for m in app.markdown)
 
     app.switch_page("app_pages/disputes.py").run()
-    app.selectbox(key="dispute_id").set_value("DSP00005").run()
-    assert [m.value for m in app.metric][:3] == ["정정 필요", "요율 오류", "-106,557원"]
+    app.selectbox(key="dispute_id").set_value("DSP00011").run()
+    assert [m.value for m in app.metric][:3] == ["정정 필요", "요율 오류", "-209,656원"]
     button(app, "담당자 배정 · 검토 시작").click().run()
     assert not app.exception and app.success, app.error
-    assert db.execute("SELECT dispute_status, assigned_staff_id FROM disputes WHERE dispute_id = 'DSP00005'").fetchone() == (
+    assert db.execute("SELECT dispute_status, assigned_staff_id FROM disputes WHERE dispute_id = 'DSP00011'").fetchone() == (
         "IN_REVIEW", "S01")
     button(app, "정정 요청").click().run()
     assert app.success, [e.value for e in app.error]
     cid, amount, status = db.execute("SELECT correction_id, correction_amount, correction_status FROM corrections "
-                                     "WHERE dispute_id = 'DSP00005'").fetchone()
-    assert (amount, status) == (-106_557, "REQUESTED")
+                                     "WHERE dispute_id = 'DSP00011'").fetchone()
+    assert (amount, status) == (-209_656, "REQUESTED")
 
     # 처리 담당자는 승인할 수 없다 → 오류 메시지, DB 그대로
     app.switch_page("app_pages/corrections.py").run()
@@ -153,13 +158,13 @@ def test_click_through_correction_flow(app, db):
 
     choose_user(app, "S01")
     app.switch_page("app_pages/disputes.py").run()
-    app.selectbox(key="dispute_id").set_value("DSP00005").run()
+    app.selectbox(key="dispute_id").set_value("DSP00011").run()
     button(app, "정정 후 종결").click().run()
     assert app.success, [e.value for e in app.error]
-    assert db.execute("SELECT dispute_status FROM disputes WHERE dispute_id = 'DSP00005'").fetchone()[0] == "RESOLVED_CORRECTED"
+    assert db.execute("SELECT dispute_status FROM disputes WHERE dispute_id = 'DSP00011'").fetchone()[0] == "RESOLVED_CORRECTED"
 
     rows = db.execute("""SELECT entity_type, from_status, to_status, changed_by, changed_at FROM status_history
-                         WHERE entity_id IN ('DSP00005', %s) OR (entity_type = 'DETECTION' AND changed_by = 'S04')
+                         WHERE entity_id IN ('DSP00011', %s) OR (entity_type = 'DETECTION' AND changed_by = 'S04')
                          ORDER BY changed_at, history_id""", (cid,)).fetchall()
     assert [r[:4] for r in rows] == [
         ("DISPUTE", None, "RECEIVED", "SYSTEM"), ("DISPUTE", "RECEIVED", "IN_REVIEW", "S01"),
@@ -181,33 +186,33 @@ def test_click_through_normal_dispute(app, db):
     button(app, "정상 안내 후 종결").click().run()
     assert app.success, [e.value for e in app.error]
     status, summary = db.execute("SELECT dispute_status, resolution_summary FROM disputes WHERE dispute_id = 'DSP00009'").fetchone()
-    assert status == "RESOLVED_NO_ERROR" and "929,920원" in summary
+    assert status == "RESOLVED_NO_ERROR" and "175,263원" in summary
 
 
 def test_request_undisputed_correction(app, db):
     """이의제기 없는 청구 오류도 정정 승인 화면에서 요청할 수 있다."""
     app.switch_page("app_pages/corrections.py").run()
-    app.selectbox(key="request_invoice").set_value("INV-202610-00049").run()  # 할인 과다 (+82,742원)
+    app.selectbox(key="request_invoice").set_value("INV-202610-00020").run()  # 할인 과다 (+21,251원)
     button(app, "정정 요청").click().run()
     assert app.success, [e.value for e in app.error]
     row = db.execute("SELECT correction_amount, settlement_method, dispute_id FROM corrections "
-                     "WHERE invoice_id = 'INV-202610-00049'").fetchone()
-    assert row == (82_742, "ADDITIONAL_CHARGE", None)
+                     "WHERE invoice_id = 'INV-202610-00020'").fetchone()
+    assert row == (21_251, "ADDITIONAL_CHARGE", None)
     assert os.environ.get("BILLING_CHECK_DASHBOARD_TARGET") == "test"
 
 
 def test_dismiss_increase_warning_on_invoice_page(app, db):
     """실제 사용량 증가인 R07 경고를 사유와 함께 닫는다. 청구 오류가 있는 청구서에는 닫기 버튼이 없다."""
     app.switch_page("app_pages/invoice.py").run()
-    app.selectbox(key="invoice_id").set_value("INV-202606-00019").run()  # R02 + R07
+    app.selectbox(key="invoice_id").set_value("INV-202601-00084").run()  # R02 + R07
     assert not any(b.label == "오류 아님으로 닫기" for b in app.button)
-    app.selectbox(key="invoice_id").set_value("INV-202608-00028").run()  # R07만 (DET000042)
+    app.selectbox(key="invoice_id").set_value("INV-202602-00047").run()  # R07만 (DET000075)
     button(app, "오류 아님으로 닫기").click().run()
     assert app.error and "사유" in app.error[0].value
-    app.text_input(key="dismiss_reason_DET000042").set_value("고객 확인: 신규 서비스 출시").run()
+    app.text_input(key="dismiss_reason_DET000075").set_value("고객 확인: 신규 서비스 출시").run()
     button(app, "오류 아님으로 닫기").click().run()
     assert not app.exception and app.success, [e.value for e in app.error]
-    assert db.execute("SELECT review_status FROM detection_results WHERE detection_id = 'DET000042'").fetchone()[0] == "DISMISSED"
+    assert db.execute("SELECT review_status FROM detection_results WHERE detection_id = 'DET000075'").fetchone()[0] == "DISMISSED"
     assert not any(b.label == "오류 아님으로 닫기" for b in app.button)
     assert any("신규 서비스 출시" in c.value for c in app.caption)
 
@@ -215,15 +220,15 @@ def test_dismiss_increase_warning_on_invoice_page(app, db):
 def test_receive_dispute_then_diagnose(app, db):
     """화면에서 접수하면 그 이의제기가 선택되고 진단이 바로 보인다. 거부되면 적은 내용이 남는다."""
     app.switch_page("app_pages/disputes.py").run()
-    app.selectbox(key="intake_invoice_0").set_value("INV-202608-00019")
+    app.selectbox(key="intake_invoice_0").set_value("INV-202608-00077")
     button(app, "접수").click().run()
     assert app.error and "요청 내용" in app.error[0].value
-    assert app.selectbox(key="intake_invoice_0").value == "INV-202608-00019"
+    assert app.selectbox(key="intake_invoice_0").value == "INV-202608-00077"
     app.text_area(key="intake_request_0").set_value("8월 요금이 계약과 다른 것 같습니다.")
     button(app, "접수").click().run()
     assert not app.exception and app.success, [e.value for e in app.error]
     assert app.selectbox(key="dispute_id").value == "DSP00016"
-    assert [m.value for m in app.metric][:3] == ["정정 필요", "요율 오류", "-210,880원"]
+    assert [m.value for m in app.metric][:3] == ["정정 필요", "요율 오류", "-229,559원"]
     assert app.text_area(key="intake_request_1").value == ""
 
 
@@ -249,28 +254,28 @@ def test_overview_says_what_was_checked_and_filters_invoices(app, db):
     """첫 화면: 전체 청구서를 검사한 결과임을 알리고, 조건으로 청구서를 골라 근거 화면으로 이동한다."""
     run = latest_run(db)
     rows = overview.invoice_list(db, run)
-    assert len(rows) == rows["invoice_id"].nunique() == 626
+    assert len(rows) == rows["invoice_id"].nunique() == 1250
     assert (rows["rules"] != "").sum() == db.execute(
         "SELECT count(DISTINCT invoice_id) FROM detection_results WHERE run_id = %s", (run,)).fetchone()[0]
-    assert any("전체 청구서 626건" in m.value for m in app.markdown)
-    assert app.metric[0].value == "24건 / 626건" and app.metric[2].value == "14건 / 626건"
+    assert any("전체 청구서 1,250건" in m.value for m in app.markdown)
+    assert app.metric[0].value == "40건 / 1,250건" and app.metric[2].value == "28건 / 1,250건"
 
     def invoice_box():
         return next(s for s in app.selectbox if s.label.startswith("청구서 ("))
 
-    assert invoice_box().label == "청구서 (626건)"
-    target = rows[rows["invoice_id"] == "INV-202609-00102"].iloc[0]
+    assert invoice_box().label == "청구서 (1,250건)"
+    target = rows[rows["invoice_id"] == "INV-202609-00077"].iloc[0]
     app.selectbox(key="pick_customer").set_value(target["customer_id"]).run()
-    app.selectbox(key="pick_month").set_value("2026-09").run()
+    choose_period(app, "2026-09", "2026-09")
     app.selectbox(key="pick_result").set_value("탐지 결과 있음").run()
     assert not app.exception, app.exception
     expected = rows[(rows["customer_id"] == target["customer_id"]) & (rows["billing_month"] == "2026-09") & (rows["rules"] != "")]
     assert invoice_box().label == f"청구서 ({len(expected)}건)"
     assert [o.split(" · ")[0] for o in invoice_box().options] == expected["invoice_id"].tolist()
-    invoice_box().set_value("INV-202609-00102").run()
+    invoice_box().set_value("INV-202609-00077").run()
     button(app, "이 청구서 보기").click().run()
     assert not app.exception, app.exception
-    assert app.title[0].value == "청구서 근거" and app.selectbox(key="invoice_id").value == "INV-202609-00102"
+    assert app.title[0].value == "청구서 근거" and app.selectbox(key="invoice_id").value == "INV-202609-00077"
 
 
 def test_overview_invoice_picker_without_match(app, db):
@@ -282,3 +287,57 @@ def test_overview_invoice_picker_without_match(app, db):
     assert not app.exception, app.exception
     assert any("조건에 맞는 청구서가 없습니다" in i.value for i in app.info)
     assert all(b.label != "이 청구서 보기" for b in app.button)
+
+
+def test_overview_period_covers_several_months(app, db):
+    """시작 달과 끝 달을 정하면 목록·숫자·그래프가 모두 그 기간을 따르고, 다른 화면에 다녀와도 유지된다."""
+    run = latest_run(db)
+    period = ("2026-05", "2026-08")
+    total, errors, impact = db.execute("""
+        SELECT (SELECT count(*) FROM invoices WHERE billing_period_start BETWEEN '2026-05-01' AND '2026-08-01'),
+               count(DISTINCT d.invoice_id), sum(d.impact_amount)
+        FROM detection_results d JOIN invoices i USING (invoice_id)
+        WHERE d.run_id = %s AND d.rule_code IN ('R01','R02','R03','R04')
+          AND i.billing_period_start BETWEEN '2026-05-01' AND '2026-08-01'""", (run,)).fetchone()
+    assert 0 < total < 1250 and 0 < errors < 40
+
+    choose_period(app, *period)
+    assert not app.exception, app.exception
+    assert any(f"2026-05 ~ 2026-08 **청구서 {total}건**" in m.value for m in app.markdown)
+    assert app.metric[0].value == f"{errors}건 / {total}건"
+    assert app.metric[1].value == f"{int(impact):+,}원"
+    assert any(s.label == f"청구서 ({total}건)" for s in app.selectbox)
+    assert set(overview.monthly_trend(db, run, period)["billing_month"]) == {"2026-05", "2026-06", "2026-07", "2026-08"}
+
+    app.switch_page("app_pages/invoice.py").run()
+    app.switch_page("app_pages/overview.py").run()
+    assert not app.exception, app.exception
+    assert (app.selectbox(key="pick_start").value, app.selectbox(key="pick_end").value) == period
+
+
+def test_overview_every_period_renders_and_months_add_up(app, db):
+    """가능한 모든 기간(78가지)이 오류 없이 열리고, 달별 건수의 합은 전체와 같다."""
+    run = latest_run(db)
+    months = ["2025-11", "2025-12", *[f"2026-{m:02d}" for m in range(1, 11)]]
+    for i, start in enumerate(months):
+        for end in months[i:]:
+            choose_period(app, start, end)
+            assert not app.exception, (start, end, app.exception)
+    whole = overview.workload(db, run)
+    for kind in ("disputes", "detections"):
+        split = [overview.workload(db, run, (m, m))[kind] for m in months]
+        assert sum(sum(s.values()) for s in split) == sum(whole[kind].values())
+    assert sum(overview.rule_summary(db, run, (m, m))["findings"].sum() for m in months) == 88
+    assert sum(len(overview.undisputed_errors(db, run, (m, m))) for m in months) == len(overview.undisputed_errors(db, run))
+
+
+def test_overview_period_never_goes_backwards(app):
+    """시작 달을 끝 달보다 늦게(또는 반대로) 고르면 나머지 칸이 같은 달로 맞춰진다."""
+    def chosen():
+        return app.selectbox(key="pick_start").value, app.selectbox(key="pick_end").value
+
+    choose_period(app, "2025-12", "2026-07")
+    app.selectbox(key="pick_start").set_value("2026-09").run()
+    assert not app.exception and chosen() == ("2026-09", "2026-09")
+    app.selectbox(key="pick_end").set_value("2025-11").run()
+    assert not app.exception and chosen() == ("2025-11", "2025-11")

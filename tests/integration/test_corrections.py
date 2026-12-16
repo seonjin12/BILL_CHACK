@@ -21,8 +21,8 @@ from billing_check.history import recorder
 
 AS_OF = date(2026, 11, 20)
 REQ, APP, RES = datetime(2026, 11, 20, 10, 30), datetime(2026, 11, 20, 15), datetime(2026, 11, 20, 16)
-DSP, INV = "DSP00005", "INV-202609-00102"  # 요율 오류 이의제기 (정정 −106,557원)
-OTHER = "INV-202608-00019"  # 이의제기 없는 요율 오류 (−210,880원)
+DSP, INV = "DSP00011", "INV-202609-00077"  # 요율 오류 이의제기 (정정 −209,656원)
+OTHER = "INV-202608-00077"  # 이의제기 없는 요율 오류 (−229,559원)
 ORIGINAL = ("invoices", "invoice_lines", "payments")
 
 
@@ -104,8 +104,8 @@ def test_request_approve_and_close_dispute(db, data, staff):
     cid = corrections.request_correction(db, INV, r01, staff, REQ, data=data, dispute_id=DSP)
     c = corrections.get(db, cid)
     assert (cid, c["correction_status"], c["correction_amount"], c["reason_code"], c["settlement_method"]) == (
-        "COR00001", "REQUESTED", -106_557, "RATE_ERROR", "NEXT_INVOICE_CREDIT")
-    assert (c["before_total_amount"], c["after_total_amount"]) == (554_134, 447_577)
+        "COR00001", "REQUESTED", -209_656, "RATE_ERROR", "NEXT_INVOICE_CREDIT")
+    assert (c["before_total_amount"], c["after_total_amount"]) == (964_022, 754_366)
     assert c["before_supply_amount"] + c["before_vat_amount"] == c["before_total_amount"]
     with pytest.raises(CorrectionError, match="이미 요청 중"):
         corrections.request_correction(db, INV, r01, staff, REQ, data=data)
@@ -126,7 +126,7 @@ def test_request_approve_and_close_dispute(db, data, staff):
         corrections.approve(db, cid, "S04", APP)
     with pytest.raises(CorrectionError, match="정정 금액이 0"):  # 이미 정정됨
         corrections.request_correction(db, INV, r01, staff, REQ, data=data)
-    assert corrections.preview(db, INV, data).before.total == 447_577  # 원 청구서 + 승인된 정정
+    assert corrections.preview(db, INV, data).before.total == 754_366  # 원 청구서 + 승인된 정정
 
     other = "S01" if staff != "S01" else "S02"
     with pytest.raises(disputes.DisputeError, match="배정된 담당자"):
@@ -135,7 +135,7 @@ def test_request_approve_and_close_dispute(db, data, staff):
         disputes.resolve_with_correction(db, DSP, staff, datetime(2026, 11, 20, 14))
     assert disputes.resolve_with_correction(db, DSP, staff, RES) == cid
     d = disputes.get(db, DSP)
-    assert d["dispute_status"] == "RESOLVED_CORRECTED" and "-106,557원" in d["resolution_summary"]
+    assert d["dispute_status"] == "RESOLVED_CORRECTED" and "-209,656원" in d["resolution_summary"]
     assert "다음 청구에서 차감" in d["resolution_summary"]
 
     rows = db.execute("""SELECT entity_type, entity_id, from_status, to_status, changed_by FROM status_history
@@ -155,13 +155,13 @@ def test_reject_then_request_again(db, data):
     note = db.execute("SELECT note FROM status_history WHERE entity_id = %s AND to_status = 'REJECTED'", (cid,)).fetchone()[0]
     assert "근거 재확인 필요" in note
     assert db.execute("SELECT review_status FROM detection_results WHERE detection_id = %s", (r01,)).fetchone()[0] == "OPEN"
-    assert corrections.preview(db, OTHER, data).correction_amount == -210_880  # 반려된 정정은 반영되지 않음
+    assert corrections.preview(db, OTHER, data).correction_amount == -229_559  # 반려된 정정은 반영되지 않음
     again = corrections.request_correction(db, OTHER, r01, "S03", REQ, data=data)
-    assert again != cid and corrections.get(db, again)["correction_amount"] == -210_880
+    assert again != cid and corrections.get(db, again)["correction_amount"] == -229_559
 
 
 def test_approval_and_history_are_one_transaction(db, data, monkeypatch):
-    inv = "INV-202610-00049"  # 할인 과다 (추가 청구 +82,742원)
+    inv = "INV-202610-00020"  # 할인 과다 (추가 청구 +21,251원)
     cid = corrections.request_correction(db, inv, detection(db, inv, "R04"), "S01", REQ, data=data)
     assert corrections.get(db, cid)["settlement_method"] == "ADDITIONAL_CHARGE"
     real = recorder.record
@@ -199,17 +199,17 @@ def test_full_flow(test_db, saved_output, pipeline_data, out, capsys):
 
     assert script("process_corrections")(["--target", "test", "--output", str(out), "--dry-run"]) == 0
     text = capsys.readouterr().out
-    assert "정정 24건" in text and "하지 않음" in text and count(db, "corrections") == 0
+    assert "정정 40건" in text and "하지 않음" in text and count(db, "corrections") == 0
 
     assert script("process_corrections")(["--target", "test", "--output", str(out)]) == 0
     text = capsys.readouterr().out
-    assert "요청 24건 · 승인 24건 · 이의제기 정정 후 종결 8건" in text
+    assert "요청 40건 · 승인 40건 · 이의제기 정정 후 종결 8건" in text
     assert "RESOLVED_CORRECTED 8, RESOLVED_NO_ERROR 7" in text
-    assert dict(db.execute("SELECT correction_status, count(*) FROM corrections GROUP BY 1").fetchall()) == {"APPROVED": 24}
+    assert dict(db.execute("SELECT correction_status, count(*) FROM corrections GROUP BY 1").fetchall()) == {"APPROVED": 40}
     assert dict(db.execute("SELECT settlement_method, count(*) FROM corrections GROUP BY 1").fetchall()) == {
-        "NEXT_INVOICE_CREDIT": 19, "ADDITIONAL_CHARGE": 5}
-    assert count(db, "status_history") == 37 + 24 + 24 + 24 + 8 == 117
-    assert db.execute("SELECT count(*) FROM detection_results WHERE review_status = 'CONFIRMED'").fetchone()[0] == 24
+        "NEXT_INVOICE_CREDIT": 29, "REFUND": 1, "ADDITIONAL_CHARGE": 10}  # 환불 1건 = 해지 고객 C0089
+    assert count(db, "status_history") == 37 + 40 + 40 + 40 + 8 == 165
+    assert db.execute("SELECT count(*) FROM detection_results WHERE review_status = 'CONFIRMED'").fetchone()[0] == 40
     assert db.execute("SELECT count(*) FROM corrections WHERE dispute_id IS NOT NULL").fetchone()[0] == 8
     assert db.execute("SELECT count(*) FROM corrections c JOIN staff s ON s.staff_id = c.requested_by "
                       "WHERE s.role <> 'OPERATOR' OR c.approved_by = c.requested_by").fetchone()[0] == 0
@@ -217,7 +217,7 @@ def test_full_flow(test_db, saved_output, pipeline_data, out, capsys):
     # 다시 실행해도 같은 결과
     assert script("process_corrections")(["--target", "test", "--output", str(out)]) == 0
     assert "요청 0건 · 승인 0건 · 이의제기 정정 후 종결 0건" in capsys.readouterr().out
-    assert count(db, "status_history") == 117
+    assert count(db, "status_history") == 165
 
     # 원본 보존 (T21)과 S4 검사 21개
     assert hashes(db) == originals
@@ -228,7 +228,7 @@ def test_full_flow(test_db, saved_output, pipeline_data, out, capsys):
     # 채점
     assert script("evaluate")(["--target", "test", "--output", str(out)]) == 0
     md = next((out / "reports").glob("evaluation_RUN-*.md")).read_text(encoding="utf-8")
-    assert "| 정정 금액 일치 (청구 오류 청구서, 승인된 정정 합 = 정상 금액 − 청구액) | 24/24 (100.0%) | 100% | ✅ |" in md
+    assert "| 정정 금액 일치 (청구 오류 청구서, 승인된 정정 합 = 정상 금액 − 청구액) | 40/40 (100.0%) | 100% | ✅ |" in md
     assert "| 이의제기 처리 상태 (정상 → 정상 종결, 정정 필요 → 정정 후 종결) | 15/15 (100.0%) | 100% | ✅ |" in md
     assert "측정 안 함" not in md
-    assert "| 감액 | 19 |" in (out / "reports" / "corrections.md").read_text(encoding="utf-8")
+    assert "| 감액 | 30 |" in (out / "reports" / "corrections.md").read_text(encoding="utf-8")

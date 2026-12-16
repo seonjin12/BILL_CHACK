@@ -33,6 +33,11 @@ with st.sidebar:
     except ClockError as exc:
         st.warning(str(exc))
 
+# 다른 화면에 다녀와도 첫 화면에서 고른 조건이 남게 한다 (화면을 떠나면 Streamlit이 위젯 값을 지움)
+for key in ("pick_start", "pick_end", "pick_customer", "pick_result"):
+    if key in st.session_state:
+        st.session_state[key] = st.session_state[key]
+
 page = st.navigation([
     st.Page("app_pages/overview.py", title="검증 현황", icon=":material/monitoring:", default=True),
     st.Page("app_pages/invoice.py", title="청구서 근거", icon=":material/receipt_long:"),

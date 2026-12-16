@@ -230,7 +230,7 @@ def by_rule(findings: list[Finding], code: str) -> list[Finding]:
 
 def test_real_counts_and_order(real):
     assert {c.value: len(by_rule(real, c.value)) for c in RuleCode} == {
-        "R01": 8, "R02": 6, "R03": 5, "R04": 5, "R05": 8, "R06": 6, "R07": 9}
+        "R01": 8, "R02": 12, "R03": 10, "R04": 10, "R05": 16, "R06": 12, "R07": 20}
     assert real == sorted(real, key=Finding.sort_key)
     assert all(f.evidence.get("explanation") for f in real)
     assert max(len(f.expected_value or "") for f in real) <= 50 and max(len(f.actual_value or "") for f in real) <= 50
@@ -249,7 +249,7 @@ def test_real_r07(real, labels):
     genuine = {f.invoice_id for f in r07 if f.evidence["assessment"] == GENUINE_USAGE}
     accompanied = {f.invoice_id for f in r07 if f.evidence["assessment"] == ERROR_ACCOMPANIED}
     assert genuine == set(labels.index[labels["scenario_code"] == "GENUINE_SPIKE"])  # 경고 재현율 100%
-    assert len(accompanied) == 4
+    assert len(accompanied) == 10
     assert all(labels.loc[i, "is_billing_error"] == "True" for i in accompanied)  # 오류 동반 표시 100%
     assert not any(labels.loc[f.invoice_id, "scenario_code"] == "NORMAL" for f in r07)  # 정상 경고율 0%
 
@@ -257,7 +257,7 @@ def test_real_r07(real, labels):
 def test_real_no_error_on_normal_invoices(real, labels):
     errors = {f.invoice_id for f in real if f.severity is Severity.ERROR}
     assert not any(labels.loc[i, "scenario_code"] in ("NORMAL", "GENUINE_SPIKE") for i in errors)
-    assert len(errors) == 24 + 8 + 6
+    assert len(errors) == 40 + 16 + 12
 
 
 # ---------------------------------------------------------------- 명령 (파일 입력, DB 없이)
@@ -275,9 +275,9 @@ def test_script_dry_run_from_files(saved_output, tmp_path):
     before = {p.name: p.read_bytes() for p in (out / "app_data").iterdir()}
     r = run_script("--dry-run", "--source", "file", "--output", str(out))
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "R01 8, R02 6, R03 5, R04 5, R05 8, R06 6, R07 9" in r.stdout and "하지 않음" in r.stdout
+    assert "R01 8, R02 12, R03 10, R04 10, R05 16, R06 12, R07 20" in r.stdout and "하지 않음" in r.stdout
     report = (out / "reports" / "detection_report.md").read_text(encoding="utf-8")
-    assert "결과 47건" in report and "이중 결제 의심" in report and "실사용 증가 추정" in report
+    assert "결과 88건" in report and "이중 결제 의심" in report and "실사용 증가 추정" in report
     assert "scenario" not in report and "gt_" not in report
     assert {p.name: p.read_bytes() for p in (out / "app_data").iterdir()} == before
 

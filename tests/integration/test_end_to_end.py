@@ -41,8 +41,8 @@ RUN_FILE = "generation_run.json"  # 실행 시각이 들어가는 유일한 파�
 
 # 페르소나 (docs/personas.md)
 MINJUN, YUJIN = "S01", "S04"
-MINJUN_DISPUTE, MINJUN_INVOICE = "DSP00010", "INV-202610-00001"  # 김민준에게 배정되는 중복 청구 이의제기 (−280,500원)
-CUSTOMER_DISPUTE = "DSP00005"  # 시나브데이터(주) — 요율 인하 미반영 (−106,557원)
+MINJUN_DISPUTE, MINJUN_INVOICE = "DSP00010", "INV-202609-00064"  # 김민준에게 배정되는 사용량 오류 이의제기 (−181,288원)
+CUSTOMER_DISPUTE = "DSP00011"  # 주식회사 해든미디어 — 요율 인하 미반영 (−209,656원)
 REQUEST_AT, APPROVE_AT = datetime.combine(AS_OF, time(10, 30)), datetime.combine(AS_OF, time(15, 0))
 
 
@@ -166,16 +166,16 @@ def test_integrity_and_quality_checks_pass_on_db(flow, db):
 
 
 def test_detection_is_exact(flow):
-    """R01~R06 재현율·정밀도·금액 100%, 정상 청구서 583건 오탐 0건 (계획서 6.5)."""
+    """R01~R06 재현율·정밀도·금액 100%, 정상 청구서 1,172건 오탐 0건 (계획서 6.5)."""
     m = flow["detection_metrics"]
-    expected = {"R01": 8, "R02": 6, "R03": 5, "R04": 5, "R05": 8, "R06": 6}
+    expected = {"R01": 8, "R02": 12, "R03": 10, "R04": 10, "R05": 16, "R06": 12}
     for rule, n in expected.items():
         for metric in ("recall", "precision", "amount_accuracy"):
             assert m[(metric, rule)] == (n, n, True), (metric, rule)
-    assert m[("normal_false_positive", "")] == (0, 583, True)
-    assert m[("r07_normal_rate", "")] == (0, 583, True)
-    assert m[("billing_amount", "")] == (24, 24, True)
-    assert m[("payment_amount", "")] == (14, 14, True)
+    assert m[("normal_false_positive", "")] == (0, 1172, True)
+    assert m[("r07_normal_rate", "")] == (0, 1172, True)
+    assert m[("billing_amount", "")] == (40, 40, True)
+    assert m[("payment_amount", "")] == (28, 28, True)
 
 
 # ---------------------------------------------------------------- 3~5. 페르소나 — 처리·승인·종결
@@ -189,30 +189,30 @@ def test_minjun_cannot_approve_own_request(flow):
 
 def test_yujin_approved_minjuns_correction_and_minjun_closed_dispute(flow, db):
     c = corrections.get(db, flow["minjun_correction"])
-    assert (c["invoice_id"], c["dispute_id"], c["correction_amount"]) == (MINJUN_INVOICE, MINJUN_DISPUTE, -280_500)
+    assert (c["invoice_id"], c["dispute_id"], c["correction_amount"]) == (MINJUN_INVOICE, MINJUN_DISPUTE, -181_288)
     assert (c["correction_status"], c["requested_by"], c["approved_by"]) == ("APPROVED", MINJUN, YUJIN)
     d = db.execute("SELECT dispute_status, assigned_staff_id FROM disputes WHERE dispute_id = %s", (MINJUN_DISPUTE,)).fetchone()
     assert d == ("RESOLVED_CORRECTED", MINJUN)
 
 
 def test_customer_receives_calculation_basis(db):
-    """시나브데이터(주)는 적용됐어야 할 요율·다시 계산한 금액·정정 금액이 담긴 안내를 받는다."""
+    """주식회사 해든미디어는 적용됐어야 할 요율·다시 계산한 금액·정정 금액이 담긴 안내를 받는다."""
     status, summary = db.execute("SELECT dispute_status, resolution_summary FROM disputes WHERE dispute_id = %s",
                                  (CUSTOMER_DISPUTE,)).fetchone()
     assert status == "RESOLVED_CORRECTED"
-    assert "-106,557원" in summary and "다음 청구에서 차감" in summary
+    assert "-209,656원" in summary and "다음 청구에서 차감" in summary
     name = db.execute("SELECT c.customer_name FROM disputes d JOIN invoices i USING (invoice_id) "
                       "JOIN contracts ct USING (contract_id) JOIN customers c USING (customer_id) "
                       "WHERE d.dispute_id = %s", (CUSTOMER_DISPUTE,)).fetchone()[0]
-    assert name == "시나브데이터(주)"
+    assert name == "주식회사 해든미디어"
 
 
 def test_dispute_and_correction_scores(flow):
     m = flow["final_metrics"]
     assert m[("dispute_conclusion", "")] == (15, 15, True)
     assert m[("dispute_status", "")] == (15, 15, True)
-    assert m[("correction_amount", "")] == (24, 24, True)
-    assert m[("unexpected_correction", "")] == (0, 602, True)
+    assert m[("correction_amount", "")] == (40, 40, True)
+    assert m[("unexpected_correction", "")] == (0, 1210, True)
     assert all(passed for *_, passed in m.values())
 
 
@@ -228,7 +228,7 @@ def test_every_status_change_has_one_history_row(db):
     """상태 변경 횟수 = 이력 행 수: 이의제기 15건 × (접수·검토·종결) + 정정 × (요청·승인) + 확정된 탐지."""
     n_corr = db.execute("SELECT count(*) FROM corrections").fetchone()[0]
     n_confirmed = db.execute("SELECT count(*) FROM detection_results WHERE review_status = 'CONFIRMED'").fetchone()[0]
-    assert (n_corr, n_confirmed) == (24, 24)
+    assert (n_corr, n_confirmed) == (40, 40)
     assert db.execute("SELECT count(*) FROM status_history").fetchone()[0] == 15 * 3 + n_corr * 2 + n_confirmed
 
     # 이력 사슬: 각 대상의 이력은 앞 행의 '변경 후'에서 이어지고, 마지막 '변경 후'가 지금 상태다
@@ -249,7 +249,7 @@ def test_every_status_change_has_one_history_row(db):
 def test_approver_differs_from_requester(db):
     rows = db.execute("SELECT c.requested_by, c.approved_by, r.role, a.role FROM corrections c "
                       "JOIN staff r ON r.staff_id = c.requested_by JOIN staff a ON a.staff_id = c.approved_by").fetchall()
-    assert len(rows) == 24
+    assert len(rows) == 40
     assert all(req != app and rr == "OPERATOR" and ar == "APPROVER" for req, app, rr, ar in rows)
 
 

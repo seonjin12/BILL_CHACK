@@ -24,6 +24,13 @@ def _cases(ids: list[str], limit: int = 20) -> str:
     return ", ".join(ids[:limit]) + more
 
 
+def _injected_share(ev: Evaluation) -> str:
+    """일부러 넣은 시나리오 청구서 ÷ 전체 청구서. 채점에 쓴 정답 건수에서 계산한다 (데이터가 바뀌면 함께 바뀐다)."""
+    size = {m.key: m.ratio.den for m in ev.metrics}
+    injected = sum(r.injected for r in ev.rules) + size["r07_recall"]
+    return f"{injected / (injected + size['normal_false_positive']):.2%}"
+
+
 def console_table(ev: Evaluation, run_id: str) -> str:
     lines = [f"[채점] {run_id} · 탐지 결과 {ev.detection_rows}행 · {'목표 모두 달성' if ev.passed else '목표 미달 있음'}"]
     lines.append(f"  {'규칙':<4} {'주입':>4} {'탐지':>4}  {'재현율':<16} {'정밀도':<16} 금액 일치")
@@ -48,7 +55,7 @@ def markdown(ev: Evaluation, *, run_id: str, source: str, as_of) -> str:
            f"- 실행 번호: `{run_id}` · 입력: {source} · 기준일 {as_of} · 탐지 결과 {ev.detection_rows}행",
            f"- 판정: **{'목표 모두 달성' if ev.passed else '목표 미달 있음'}** — 규칙 기반이므로 100%에 못 미치면 성능이 아니라 버그로 본다 (설계서 6.5)",
            "- 채점 단위: 청구서. 정답은 평가 전용 파일(`gt_invoice_labels.csv`)이며 탐지 엔진은 읽지 않는다",
-           "- 아래 비율은 일부러 넣은 오류(테스트용 주입 6.87%)에 대한 것이며 실제 기업의 오류율이 아니다", "",
+           f"- 아래 비율은 일부러 넣은 오류(테스트용 주입 {_injected_share(ev)})에 대한 것이며 실제 기업의 오류율이 아니다", "",
            "## 규칙별 (설계서 6.6)", "",
            "| 규칙 | 이름 | 주입 | 탐지 | 재현율 | 정밀도 | 금액 일치 | 판정 |", "|---|---|---:|---:|---|---|---|---|"]
     for r in ev.rules:

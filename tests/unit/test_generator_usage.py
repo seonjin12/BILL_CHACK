@@ -55,10 +55,10 @@ def included_qty(rates, plan, item, month):
 class TestShape:
     def test_columns_and_count(self, result, config):
         assert list(result.usage.columns) == USAGE_COLUMNS
-        assert len(result.usage) == config.expected.usage_records == 1252
+        assert len(result.usage) == config.expected.usage_records == 2500
 
     def test_ids_are_sequential(self, result):
-        assert list(result.usage["usage_id"]) == [f"U{i:06d}" for i in range(1, 1253)]
+        assert list(result.usage["usage_id"]) == [f"U{i:06d}" for i in range(1, 2501)]
 
     def test_one_row_per_contract_month_type(self, result):
         key = ["contract_id", "usage_type", "usage_period_start"]
@@ -110,18 +110,31 @@ class TestMonthlyVariation:
 
 
 class TestEdgeCases:
-    def test_zero_usage_months_about_two_percent(self, result):
-        assert len(result.zero_usage_ids) == 13  # 626 × 2% = 12.5 → 13
+    def test_zero_usage_months_about_one_percent(self, result):
+        assert len(result.zero_usage_ids) == 13  # 1,250 × 1% = 12.5 → 13
         zero = result.usage[result.usage["usage_id"].isin(result.zero_usage_ids)]
         assert (zero["quantity"] == 0).all()
         assert (zero["usage_type"] == ChargeItem.API_CALL).all()
 
-    def test_zero_usage_only_where_fee_was_already_zero(self, result, usage_wide, rates):
-        zero_contracts = set(result.usage.loc[result.usage["usage_id"].isin(result.zero_usage_ids), "contract_id"])
-        for cid in zero_contracts:
-            rows = usage_wide[usage_wide["contract_id"] == cid]
-            for r in rows.itertuples():
-                assert getattr(r, ChargeItem.API_CALL) <= included_qty(rates, r.plan_id, ChargeItem.API_CALL, r.month)
+    def test_zero_usage_only_where_fee_was_already_zero(self, result, config, master, rates, monkeypatch):
+        # 0으로 바꾸기 직전의 사용량을 붙잡아, 그 달이 원래 무료 범위(사용료 0원)였는지 본다
+        original, before = usage_module._make_zero_usage_months, {}
+
+        def spy(usage, *args, **kwargs):
+            before.update(usage.set_index("usage_id")["quantity"])
+            return original(usage, *args, **kwargs)
+
+        monkeypatch.setattr(usage_module, "_make_zero_usage_months", spy)
+        assert generate_usage(config, master).zero_usage_ids == result.zero_usage_ids
+        plan = master.contracts.set_index("contract_id")["plan_id"]
+        rows = result.usage[result.usage["usage_id"].isin(result.zero_usage_ids)]
+        for r in rows.itertuples():
+            month = f"{r.usage_period_start:%Y-%m}"
+            assert before[r.usage_id] <= included_qty(rates, plan[r.contract_id], ChargeItem.API_CALL, month)
+
+    def test_zero_usage_at_most_three_months_per_contract(self, result):
+        rows = result.usage[result.usage["usage_id"].isin(result.zero_usage_ids)]
+        assert rows.groupby("contract_id").size().max() <= 3
 
     def test_exact_included_qty_rows(self, result, master, rates):
         assert len(result.exact_included_ids) == 3

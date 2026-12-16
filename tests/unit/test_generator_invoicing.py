@@ -4,8 +4,8 @@
 2. 청구 상세 구성: 청구서당 기본료·API·저장공간 3줄, 기본료도 독립된 줄 (설계서 12.1)
 3. 무결성: PK·FK, 계약 기간(T08), 계약-월당 청구서 1건(T03·T09), 요율 적용 기간(T11), 날짜(T12),
    헤더 = 상세 합계(T13), 정상 청구 = 원천 재계산(T14·T15)
-4. 독립 재계산: 계산 엔진(billing)을 쓰지 않는 별도 계산(Decimal)으로 626건 전부를 다시 계산
-5. 수기 검산: 실제 생성된 청구서 5건을 사람이 손으로 계산한 값과 비교 (fixtures/hand_check_generated.json)
+4. 독립 재계산: 계산 엔진(billing)을 쓰지 않는 별도 계산(Decimal)으로 1,250건 전부를 다시 계산
+5. 수기 검산: 실제 생성된 청구서 5건을 계산 엔진 없이 따로 계산한 값과 비교 (fixtures/hand_check_generated.json)
 6. 입력 불변: 앞 단계(S3-a·S3-b) 데이터를 고치지 않음
 """
 
@@ -70,9 +70,9 @@ def lines(result):
 
 class TestShape:
     def test_counts(self, result, config):
-        assert len(result.invoices) == config.expected.invoices == 626
-        assert len(result.invoice_lines) == 626 * 3 == 1878
-        assert len(result.gt_invoice_labels) == 626
+        assert len(result.invoices) == config.expected.invoices == 1250
+        assert len(result.invoice_lines) == 1250 * 3 == 3750
+        assert len(result.gt_invoice_labels) == 1250
 
     def test_columns_match_design(self, result):
         assert list(result.invoices.columns) == INVOICE_COLUMNS
@@ -88,8 +88,8 @@ class TestShape:
             assert list(g["invoice_id"]) == [f"INV-{start:%Y%m}-{i:05d}" for i in range(1, len(g) + 1)]
 
     def test_line_ids_are_contiguous(self, result):
-        # S3-d의 중복 청구 줄은 IL0001879부터 덧붙이므로 기존 번호가 바뀌지 않는다
-        assert list(result.invoice_lines["line_id"]) == [f"IL{i:07d}" for i in range(1, 1879)]
+        # S3-d의 중복 청구 줄은 IL0003751부터 덧붙이므로 기존 번호가 바뀌지 않는다
+        assert list(result.invoice_lines["line_id"]) == [f"IL{i:07d}" for i in range(1, 3751)]
 
     def test_all_issued(self, result):
         assert (result.invoices["invoice_status"] == InvoiceStatus.ISSUED).all()
@@ -109,7 +109,7 @@ class TestLineComposition:
 
     def test_base_fee_is_its_own_line(self, lines, invoices, master):
         base = lines[lines["charge_item"] == ChargeItem.BASE_FEE].merge(invoices[["invoice_id", "plan_id"]], on="invoice_id")
-        assert len(base) == 626
+        assert len(base) == 1250
         assert (base["billed_qty"] == 1).all() and (base["applied_included_qty"] == 0).all()
         rate = master.plan_rates.set_index("rate_id")
         assert (base["rate_id"].map(rate["charge_item"]) == ChargeItem.BASE_FEE).all()
@@ -285,7 +285,7 @@ def independent_total(plan: str, discount_pct: int, api: int, storage: int, star
 
 
 class TestIndependentRecalculation:
-    def test_all_626_invoices(self, invoices, usage, hand_examples):
+    def test_all_1250_invoices(self, invoices, usage, hand_examples):
         rate_card = hand_examples["rate_card"]  # 설계서에서 옮긴 요율표 (생성기 코드와 별개)
         u = usage.pivot_table(index=["contract_id", "usage_period_start"], columns="usage_type", values="quantity")
         mismatches = []

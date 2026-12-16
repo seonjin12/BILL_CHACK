@@ -121,7 +121,7 @@ class TestT23ChangeTracking:
         assert (per == 1).all()
         injected = set(log["invoice_id"])
         assert injected == set(labels.index[labels["scenario_code"] != ScenarioCode.NORMAL])
-        assert log["injection_id"].nunique() == 29
+        assert log["injection_id"].nunique() == 50
 
 
 class TestRecorderGuards:
@@ -147,7 +147,7 @@ class TestThreeLayers:
     def test_source_usage_changes_only_for_genuine_spike(self, log, labels):
         u = log[log["target_table"] == "usage_records"]
         assert set(u["scenario_code"]) == {ScenarioCode.GENUINE_SPIKE}
-        assert len(u) == 5 and (u["target_column"] == "quantity").all()
+        assert len(u) == 10 and (u["target_column"] == "quantity").all()
 
     def test_usage_error_leaves_source_usage_untouched(self, result, labels, stages):
         # R02 청구서: 청구 사용량(③) ≠ 원천 사용량(②), 그리고 원천은 기준(①)과 같다
@@ -165,9 +165,9 @@ class TestThreeLayers:
     def test_existing_lines_keep_ids_duplicates_appended(self, result, stages):
         base_ids = list(stages["baseline"].invoice_lines["line_id"])
         final_ids = list(result.invoice_lines["line_id"])
-        assert final_ids[:1878] == base_ids
-        assert final_ids[1878:] == [f"IL{i:07d}" for i in range(1879, 1884)]
-        assert len(result.invoice_lines) == 1883
+        assert final_ids[:3750] == base_ids
+        assert final_ids[3750:] == [f"IL{i:07d}" for i in range(3751, 3761)]
+        assert len(result.invoice_lines) == 3760
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +183,7 @@ class TestScenarioCounts:
                 assert scenario not in counts  # 결제 시나리오는 S3-e
             else:
                 assert counts[scenario] == n, scenario
-        assert counts[ScenarioCode.NORMAL] == 626 - 29
+        assert counts[ScenarioCode.NORMAL] == 1250 - 50
 
     def test_spike_contracts_have_no_other_scenario(self, labels, result):
         inv = result.invoices.set_index("invoice_id")["contract_id"]
@@ -212,11 +212,11 @@ class TestRateError:
 
 
 class TestUsageError:
-    def test_four_doubled_two_partial(self, log):
+    def test_eight_doubled_four_partial(self, log):
         notes = log[log["scenario_code"] == ScenarioCode.USAGE_ERROR].drop_duplicates("injection_id")["note"]
-        assert notes.str.contains("×2").sum() == 4
+        assert notes.str.contains("×2").sum() == 8
         partial = notes[notes.str.contains("부분 중복")]
-        assert len(partial) == 2
+        assert len(partial) == 4
         pct = partial.str.extract(r"\+(\d+)%")[0].astype(int)
         assert pct.between(10, 30).all()
 
@@ -261,7 +261,7 @@ class TestLabels:
     def test_error_flags_and_directions(self, labels):
         errors = labels[labels["is_billing_error"] == True]
         assert set(errors["scenario_code"]) == {ScenarioCode.RATE_ERROR, ScenarioCode.USAGE_ERROR, ScenarioCode.DUPLICATE_CHARGE, ScenarioCode.UNDER_BILLING}
-        assert len(errors) == 24
+        assert len(errors) == 40
         over = errors[errors["scenario_code"] != ScenarioCode.UNDER_BILLING]
         assert (over["billing_error_amount"] > 0).all()  # R01~R03 과다
         assert (errors.loc[errors["scenario_code"] == ScenarioCode.UNDER_BILLING, "billing_error_amount"] < 0).all()  # R04 과소
@@ -327,12 +327,12 @@ class TestFinalIntegrity:
                 if is_spike(a.total_amount, b.total_amount):
                     flagged.add(b.invoice_id)
         scen = labels["scenario_code"]
-        assert set(invoices_of(labels, ScenarioCode.GENUINE_SPIKE)) <= flagged  # 급증 5건 모두 경고
+        assert set(invoices_of(labels, ScenarioCode.GENUINE_SPIKE)) <= flagged  # 급증 10건 모두 경고
         assert not flagged & set(scen.index[scen == ScenarioCode.NORMAL])  # 정상 청구서 경고 0건
         assert flagged <= set(scen.index[scen != ScenarioCode.NORMAL])  # 경고는 시나리오 청구서에만
 
     def test_counts(self, result):
-        assert (len(result.usage_records), len(result.invoices), len(result.invoice_lines)) == (1252, 626, 1883)
+        assert (len(result.usage_records), len(result.invoices), len(result.invoice_lines)) == (2500, 1250, 3760)
 
 
 class TestReproducibility:
@@ -343,7 +343,7 @@ class TestReproducibility:
 
     def test_insert_payload_is_full_row(self, log, result):
         ins = log[log["change_type"] == INSERT]
-        assert len(ins) == 5
+        assert len(ins) == 10
         for r in ins.itertuples():
             row = json.loads(r.injected_value)
             assert set(row) == set(result.invoice_lines.columns) and row["line_id"] == r.target_id

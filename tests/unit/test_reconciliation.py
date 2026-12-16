@@ -226,8 +226,8 @@ def real(saved_output, pipeline_data):
 
 
 def test_real_distribution(real):
-    assert state_counts(real) == {"PAID": 568, "PENDING": 44, "UNPAID": 8, "SHORT": 3, "OVER": 3}
-    assert len(real) == 626
+    assert state_counts(real) == {"PAID": 1176, "PENDING": 46, "UNPAID": 16, "SHORT": 6, "OVER": 6}
+    assert len(real) == 1250
 
 
 def test_real_matches_expected_payment_state(real, saved_output):

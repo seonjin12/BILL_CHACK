@@ -5,11 +5,11 @@
 
 | 시나리오 | 건수 | 바꾸는 곳 | 바꾸는 값 |
 |---|---|---|---|
-| GENUINE_SPIKE (R07) | 5 | 원천 사용량 ② + 그 달 청구서 재계산 | API 사용량 × 3~5 (실제 사건이므로 정상 금액도 바뀜) |
+| GENUINE_SPIKE (R07) | 10 | 원천 사용량 ② + 그 달 청구서 재계산 | API 사용량 × 3~5 (실제 사건이므로 정상 금액도 바뀜) |
 | RATE_ERROR (R01) | 8 | 청구 상세 API 줄 | 8월 인하 후에도 구 요율 R005(4원) 적용 |
-| USAGE_ERROR (R02) | 6 | 청구 상세 billed_qty만 | ×2(중복 적재) 4건, +10~30%(부분 중복) 2건. **원천 사용량은 그대로** |
-| DUPLICATE_CHARGE (R03) | 5 | 청구 상세 **새 줄 추가** | 같은 항목 줄을 IL0001879부터 한 줄 더. 기존 줄은 그대로 |
-| UNDER_BILLING (R04) | 5 | 청구서 applied_discount_pct | 계약 할인율 + 10%p |
+| USAGE_ERROR (R02) | 12 | 청구 상세 billed_qty만 | ×2(중복 적재) 8건, +10~30%(부분 중복) 4건. **원천 사용량은 그대로** |
+| DUPLICATE_CHARGE (R03) | 10 | 청구 상세 **새 줄 추가** | 같은 항목 줄을 IL0003751부터 한 줄 더. 기존 줄은 그대로 |
+| UNDER_BILLING (R04) | 10 | 청구서 applied_discount_pct | 계약 할인율 + 10%p |
 
 공통 규칙
 - 청구서 1건에는 시나리오 1개만. 실사용 급증 계약에는 다른 시나리오를 넣지 않는다(급증 판단 기준인 전월 청구가 흔들리지 않게).
@@ -49,7 +49,7 @@ RATE_ERROR_PLAN = PlanId.STANDARD
 RATE_ERROR_OLD_RATE = "R005"  # 2026-07-31 종료된 구 요율(4원)
 RATE_ERROR_FIRST_MONTH = "2026-08"  # 인하 첫 달
 RATE_ERROR_MONTHS_PER_CONTRACT = 3  # 한 계약에 연속 최대 3개월
-USAGE_DOUBLE_COUNT = 4  # ×2 중복 적재 건수 (나머지는 부분 중복)
+USAGE_DOUBLE_COUNT = 8  # ×2 중복 적재 건수 (나머지는 부분 중복)
 USAGE_PARTIAL_RANGE = (0.10, 0.30)
 USAGE_ERROR_API_SHARE = 0.75  # 사용량 오류를 API 줄에 넣을 확률 (나머지는 저장공간)
 DUPLICATE_BASE_FEE_SHARE = 0.30  # 중복 청구를 기본료 줄에 넣을 확률 (나머지는 API)

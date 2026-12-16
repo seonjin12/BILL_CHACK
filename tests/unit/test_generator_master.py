@@ -80,8 +80,8 @@ class TestCustomers:
     def test_signup_dates(self, master):
         c = master.customers.set_index("customer_id")["signup_date"]
         existing = ids_in_group(master, "G1") + ids_in_group(master, "G2") + ids_in_group(master, "G3")
-        assert all(date(2024, 1, 1) <= c[i] <= date(2026, 3, 31) for i in existing)
-        assert all(date(2026, 5, 1) <= c[i] <= date(2026, 9, 30) for i in ids_in_group(master, "G4"))
+        assert all(date(2024, 1, 1) <= c[i] <= date(2025, 9, 30) for i in existing)
+        assert all(date(2025, 11, 1) <= c[i] <= date(2026, 8, 31) for i in ids_in_group(master, "G4"))
 
     def test_status_churned_only_g3(self, master):
         churned = master.customers.loc[master.customers["customer_status"] == CustomerStatus.CHURNED, "customer_id"]
@@ -134,7 +134,7 @@ class TestContracts:
 
     def test_existing_contracts_start_before_period(self, master):
         not_new = contracts_of(master, ids_in_group(master, "G1") + ids_in_group(master, "G3"))
-        assert (not_new["contract_start_date"] <= date(2026, 4, 1)).all()
+        assert (not_new["contract_start_date"] <= date(2025, 10, 1)).all()
 
     def test_g3_terminations_follow_config(self, master, config):
         ends = contracts_of(master, ids_in_group(master, "G3"))["contract_end_date"]
@@ -148,7 +148,7 @@ class TestContracts:
 
     def test_g2_added_contracts_follow_config(self, master, config):
         seconds = contracts_of(master, ids_in_group(master, "G2")).groupby("customer_id").nth(1)
-        in_period = seconds[seconds["contract_start_date"] >= date(2026, 5, 1)]
+        in_period = seconds[seconds["contract_start_date"] >= date(2025, 11, 1)]
         by_month = in_period["contract_start_date"].map(lambda d: f"{d.year}-{d.month:02d}").value_counts().to_dict()
         assert by_month == config.groups.g2_second_added
 
@@ -166,12 +166,12 @@ class TestLinkToInvoiceCounts:
         # 설계서 5.1.1 ④: 계약 날짜만으로 센 월별 유효 계약 수 = 월별 청구서 기준값
         counts = {m: len(contracts_active_in(master.contracts, m)) for m in config.usage_months}
         assert counts == config.expected.monthly_invoices
-        assert sum(counts.values()) == 626
+        assert sum(counts.values()) == 1250
 
     def test_month_boundary_rules(self, master):
         # 7월 말일 해지 계약은 7월에는 유효, 8월에는 아님
         july_end = master.contracts[master.contracts["contract_end_date"] == date(2026, 7, 31)]
-        assert len(july_end) == 2
+        assert len(july_end) == 1
         ids = set(july_end["contract_id"])
         assert ids <= set(contracts_active_in(master.contracts, "2026-07")["contract_id"])
         assert not ids & set(contracts_active_in(master.contracts, "2026-08")["contract_id"])

@@ -57,10 +57,10 @@ def test_perfect_result_passes_everything(labels):
     ev = score(perfect(labels), labels)
     assert ev.passed
     assert [(r.rule, r.injected, r.detected) for r in ev.rules] == [
-        ("R01", 8, 8), ("R02", 6, 6), ("R03", 5, 5), ("R04", 5, 5), ("R05", 8, 8), ("R06", 6, 6)]
-    assert metric(ev, "normal_false_positive").ratio == Ratio(0, 583)
-    assert metric(ev, "billing_amount").ratio == Ratio(24, 24) and metric(ev, "payment_amount").ratio == Ratio(14, 14)
-    assert metric(ev, "r07_recall").ratio == Ratio(5, 5)
+        ("R01", 8, 8), ("R02", 12, 12), ("R03", 10, 10), ("R04", 10, 10), ("R05", 16, 16), ("R06", 12, 12)]
+    assert metric(ev, "normal_false_positive").ratio == Ratio(0, 1172)
+    assert metric(ev, "billing_amount").ratio == Ratio(40, 40) and metric(ev, "payment_amount").ratio == Ratio(28, 28)
+    assert metric(ev, "r07_recall").ratio == Ratio(10, 10)
     assert metric(ev, "r07_accompanied").ratio == Ratio(0, 0) and metric(ev, "r07_accompanied").passed  # 해당 없음
 
 
@@ -79,10 +79,10 @@ def test_one_miss_one_false_positive_one_wrong_amount(labels):
     assert (r01.recall, r01.precision, r01.amount) == (Ratio(7, 8), Ratio(7, 8), Ratio(7, 8))
     assert (r01.misses, r01.false_positives, r01.amount_mismatches) == ([missed], [normal], [normal])
     r02 = by_rule(ev, "R02")
-    assert (r02.recall, r02.precision, r02.amount, r02.amount_mismatches) == (Ratio(6, 6), Ratio(6, 6), Ratio(5, 6), [wrong])
+    assert (r02.recall, r02.precision, r02.amount, r02.amount_mismatches) == (Ratio(12, 12), Ratio(12, 12), Ratio(11, 12), [wrong])
     fp = metric(ev, "normal_false_positive")
-    assert (fp.ratio, fp.cases, fp.passed) == (Ratio(1, 583), [normal], False)
-    assert metric(ev, "billing_amount").ratio == Ratio(22, 24)  # 탐지 청구서 24건(−1 +1) 중 2건 틀림
+    assert (fp.ratio, fp.cases, fp.passed) == (Ratio(1, 1172), [normal], False)
+    assert metric(ev, "billing_amount").ratio == Ratio(38, 40)  # 탐지 청구서 40건(−1 +1) 중 2건 틀림
     assert metric(ev, "payment_amount").passed
     assert not ev.passed
     assert by_rule(ev, "R03").passed and by_rule(ev, "R05").passed
@@ -99,7 +99,7 @@ def test_several_lines_count_as_one_invoice(labels):
 def test_rule_with_no_detection(labels):
     det = perfect(labels)
     r04 = by_rule(score(det[det["rule_code"] != "R04"], labels), "R04")
-    assert (r04.recall, r04.precision.text(), r04.passed) == (Ratio(0, 5), "해당 없음 (0건)", False)
+    assert (r04.recall, r04.precision.text(), r04.passed) == (Ratio(0, 10), "해당 없음 (0건)", False)
 
 
 class TestR07:
@@ -108,7 +108,7 @@ class TestR07:
         spike = ids(labels, scenario_code="GENUINE_SPIKE")[0]
         det.loc[det["invoice_id"] == spike, "related_errors"] = pd.Series([["R02"]], index=det.index[det["invoice_id"] == spike])
         m = metric(score(det, labels), "r07_recall")
-        assert (m.ratio, m.cases) == (Ratio(4, 5), [spike])
+        assert (m.ratio, m.cases) == (Ratio(9, 10), [spike])
 
     def test_accompanied_mark(self, labels):
         det = perfect(labels)
@@ -127,13 +127,13 @@ class TestR07:
         det = add(det, "R07", normal, 0, severity="WARNING")
         det = add(det, "R07", unpaid, 0, severity="WARNING")
         ev = score(det, labels)
-        assert metric(ev, "r07_normal_rate").ratio == Ratio(1, 583)
+        assert metric(ev, "r07_normal_rate").ratio == Ratio(1, 1172)
         assert metric(ev, "normal_false_positive").passed  # 경고는 ERROR 오탐률에 넣지 않는다
         assert metric(ev, "unexpected_r07").cases == [unpaid]
 
     def test_error_on_spike(self, labels):
         det = add(perfect(labels), "R02", ids(labels, scenario_code="GENUINE_SPIKE")[0], 100)
-        assert metric(score(det, labels), "spike_with_error").ratio == Ratio(1, 5)
+        assert metric(score(det, labels), "spike_with_error").ratio == Ratio(1, 10)
 
 
 def test_unknown_invoice_stops(labels):
@@ -184,10 +184,11 @@ def test_report_lists_problems_and_csv(labels):
     md = report.markdown(ev, run_id="RUN-X", source="테스트", as_of="2026-11-20")
     assert f"**R06 미탐(놓친 건)** (1건): {missed}" in md and "목표 미달 있음" in md
     assert "이의제기 결론 일치: 측정 안 함" in md and "실제 기업의 오류율이 아니다" in md
+    assert "테스트용 주입 6.24%" in md  # 78건 / 1,250건
     rows = list(csv.DictReader(io.StringIO(report.csv_text(ev, "RUN-X"))))
     assert len(rows) == 6 * 3 + 8
     r06 = next(r for r in rows if r["metric"] == "recall" and r["rule"] == "R06")
-    assert (r06["numerator"], r06["denominator"], r06["passed"], r06["cases"]) == ("5", "6", "False", missed)
+    assert (r06["numerator"], r06["denominator"], r06["passed"], r06["cases"]) == ("11", "12", "False", missed)
     assert "목표 모두 달성" in report.console_table(score(perfect(labels), labels), "RUN-X")
 
 

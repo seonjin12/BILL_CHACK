@@ -27,7 +27,7 @@ from billing_check.history.recorder import HistoryError
 
 AS_OF = date(2026, 11, 20)
 REVIEW, RESOLVE = datetime(2026, 11, 20, 10), datetime(2026, 11, 20, 11)
-NORMAL, CORRECTION = "DSP00009", "DSP00005"  # 정상 청구 / 요율 오류 (정정 필요)
+NORMAL, CORRECTION = "DSP00009", "DSP00011"  # 정상 청구 / 요율 오류 (정정 필요)
 UNCHANGED = ("contracts", "plan_rates", "usage_records", "invoices", "invoice_lines", "payments",
              "detection_results", "corrections", "staff", "customers", "plans")
 
@@ -134,7 +134,7 @@ def test_recorder_rejects_bad_history(db):
 
 
 def test_receive_new_dispute(db):
-    new = service.receive(db, invoice_id="INV-202610-00049", received_at=datetime(2026, 11, 19, 9, 30),
+    new = service.receive(db, invoice_id="INV-202610-00020", received_at=datetime(2026, 11, 19, 9, 30),
                           channel="EMAIL", dispute_type="OTHER", customer_request="청구 내역 확인 부탁드립니다.")
     assert new == "DSP00016" and status(db, new) == "RECEIVED"
     assert [h[:3] for h in history(db, new)] == [(None, "RECEIVED", "SYSTEM")]

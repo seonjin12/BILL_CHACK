@@ -3,7 +3,7 @@
 설계서 STEP 2 ⑩·⑬, 5.6 / review_log "S3-f 확정 계획"
 
 - 배분: 요율 3, 사용량 3, 중복 2, 이중 결제 1, 실사용 급증 3, 정상 3 (과소 청구·미결제 0)
-- 접수 일시(KST, 시간대 표시 없음): 청구일 다음 날 ~ 기준일 전날, 평일·공휴일 제외, 09:00 ≤ 시각 < 18:00.
+- 접수 일시(KST, 시간대 표시 없음): 2026-07-01 ~ 기준일 전날이면서 청구일 다음 날 ~ 90일 이내, 평일·공휴일 제외, 09:00 ≤ 시각 < 18:00.
   이중 결제 문의는 두 번째 결제일 다음 날 이후
 - ID: 접수 일시 오름차순, 같으면 청구서 ID 오름차순
 - 고객 문장에는 고객이 알 수 있는 사실(청구서 금액·수량·단가, 결제 내역, 자기 사용량)만 넣는다
@@ -54,6 +54,8 @@ NO_BILLING_ERROR = "NO_BILLING_ERROR"
 
 CHANNEL_WEIGHTS = {DisputeChannel.EMAIL: 0.5, DisputeChannel.PORTAL: 0.3, DisputeChannel.PHONE: 0.2}  # F3
 BUSINESS_START, BUSINESS_MINUTES = time(9, 0), 9 * 60  # 09:00 ≤ 시각 < 18:00
+RECEIVED_FROM = date(2026, 7, 1)  # 오래 방치된 접수 건이 생기지 않게 최근 접수만 만든다
+RECEIVE_WITHIN_DAYS = 90  # 청구일부터 접수까지 최대 일수
 NORMAL_MIN_INCREASE_PCT = 10  # F4: 정상 청구 '금액 과다' 문의 대상 — 전월보다 10% 이상 늘어난 청구서
 NORMAL_MIN_INCREASE_KRW = 10_000
 
@@ -126,7 +128,9 @@ class _DisputeMaker:
         earliest = self.inv.at[invoice_id, "invoice_date"] + timedelta(days=1)
         if scenario == ScenarioCode.PAYMENT_MISMATCH:
             earliest = max(earliest, self._success_payments(invoice_id)["payment_date"].iloc[-1] + timedelta(days=1))
-        return business_days(earliest, self.last_day, self.holidays)
+        earliest = max(earliest, RECEIVED_FROM)
+        latest = min(self.last_day, self.inv.at[invoice_id, "invoice_date"] + timedelta(days=RECEIVE_WITHIN_DAYS))
+        return business_days(earliest, latest, self.holidays)
 
     # ------------------------------------------------------------------ 후보
     def candidates(self, scenario: ScenarioCode, dispute_type: DisputeType) -> list[str]:

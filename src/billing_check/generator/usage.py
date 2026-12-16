@@ -1,6 +1,6 @@
 """S3-b 원천 사용량 생성 (설계서 STEP 2 ⑥, 5.2).
 
-계약이 유효한 달마다 API_CALL·STORAGE 사용량을 1행씩 만든다 → 청구서 626건 × 2 = 1,252행.
+계약이 유효한 달마다 API_CALL·STORAGE 사용량을 1행씩 만든다 → 청구서 1,250건 × 2 = 2,500행.
 원천 사용량은 '계량 시스템이 집계한 정확한 값'이다. 오류는 청구 단계(S3-d)에서 넣는다.
 
 생성 규칙
@@ -9,7 +9,7 @@
 3. STORAGE는 월 최대 사용량을 GB 단위로 올림한 정수.
 4. R07 오탐 방지: 정상 청구액이 '전월의 150% 이상 + 50,000원 이상 증가'가 되면 그 계약만 다시 뽑는다.
    이것은 시나리오 정답을 분명하게 만드는 생성 조건이며, 탐지 엔진이 정답을 보는 것과는 다르다(설계서 5.2).
-5. 경계 사례: 사용량 0인 달(API, 약 2%), 사용량 = 무료 제공량과 정확히 같은 달(3건).
+5. 경계 사례: 사용량 0인 달(API, 약 1%, 계약당 3개월까지), 사용량 = 무료 제공량과 정확히 같은 달(3건).
    금액이 바뀌지 않는 달에서만 골라, 경계 사례 때문에 R07 기준을 넘는 일이 없게 한다.
 """
 
@@ -43,7 +43,8 @@ BASE_RANGES: dict[PlanId, dict[ChargeItem, tuple[int, int]]] = {
 MONTHLY_GROWTH = (0.0, 0.03)  # 계약별 월 성장률 범위
 MONTHLY_NOISE = 0.15  # 월 변동 ±15%
 MAX_MONTHLY_CHANGE = 0.20  # 전월 대비 최대 ±20%
-ZERO_USAGE_SHARE = 0.02  # 사용량 0인 달 비율 (청구서 기준)
+MAX_ZERO_MONTHS_PER_CONTRACT = 3  # 한 계약이 1년 내내 0이 되지 않게
+ZERO_USAGE_SHARE = 0.01  # 사용량 0인 달 비율 (청구서 기준)
 EXACT_INCLUDED_ROWS = 3  # 사용량 = 무료 제공량인 행 수
 MAX_RESAMPLE = 50  # 한 계약을 다시 뽑는 최대 횟수
 
@@ -176,15 +177,23 @@ def _included_qty(master: MasterData, rates: list[Rate], contract_id: str, item:
 def _make_zero_usage_months(
     usage: pd.DataFrame, master: MasterData, rates: list[Rate], rng: np.random.Generator, n: int
 ) -> list[str]:
-    """API 사용량이 그 계약의 모든 달에서 무료 제공량 이하인 계약에서만 0인 달을 고른다.
-    사용료가 원래 0원이라 0으로 바꿔도 청구액이 그대로다 → R07 기준을 넘을 수 없다."""
+    """API 사용량이 무료 제공량 이하인 달에서만 고른다 (계약당 최대 3개월).
+    그 달 사용료가 원래 0원이라 0으로 바꿔도 청구액이 그대로다 → R07 기준을 넘을 수 없다."""
     api = usage[usage["usage_type"] == ChargeItem.API_CALL]
     included = api.apply(lambda r: _included_qty(master, rates, r.contract_id, ChargeItem.API_CALL, r.usage_period_start), axis=1)
-    always_free = api.assign(free=api["quantity"] <= included).groupby("contract_id")["free"].all()
-    candidates = api[api["contract_id"].isin(always_free[always_free].index)]
-    if len(candidates) < n:
-        raise UsageGenerationError(f"사용량 0인 달 후보가 {len(candidates)}개뿐입니다 (필요 {n}개)")
-    picked = sorted(rng.choice(candidates["usage_id"].to_numpy(), size=n, replace=False))
+    candidates = api[api["quantity"] <= included]
+    per_contract: dict[str, int] = {}
+    picked: list[str] = []
+    for i in rng.permutation(len(candidates)):
+        row = candidates.iloc[int(i)]
+        if len(picked) == n:
+            break
+        if per_contract.get(row["contract_id"], 0) < MAX_ZERO_MONTHS_PER_CONTRACT:
+            per_contract[row["contract_id"]] = per_contract.get(row["contract_id"], 0) + 1
+            picked.append(row["usage_id"])
+    if len(picked) < n:
+        raise UsageGenerationError(f"사용량 0인 달을 {len(picked)}개만 골랐습니다 (필요 {n}개)")
+    picked.sort()
     usage.loc[usage["usage_id"].isin(picked), "quantity"] = 0
     return [str(x) for x in picked]
 

@@ -4,7 +4,7 @@
     python scripts/prepare_demo.py --yes            # 개발용 DB (데이터를 지우고 다시 쓰므로 --yes 필요)
     python scripts/prepare_demo.py --target test    # 테스트용 DB
 
-결과: 이의제기 15건은 '접수', 청구 오류 24건은 정정 전 → 대시보드에서 처음부터 처리해 볼 수 있다.
+결과: 이의제기 15건은 '접수', 청구 오류 40건은 정정 전 → 대시보드에서 처음부터 처리해 볼 수 있다.
 나머지는 언제든 scripts/process_disputes.py · process_corrections.py로 마저 처리할 수 있다.
 안전장치: DB 이름이 _dev·_test로 끝나지 않으면 실행하지 않는다. 정답 데이터는 적재하지 않는다.
 종료 코드: 성공 0 / 실행 불가 2

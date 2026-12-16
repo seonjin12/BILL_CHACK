@@ -163,7 +163,7 @@ class TestValidateScript:
         done = run_script(folder)
         assert done.returncode == 1
         report = (folder / "reports" / "integrity_report.md").read_text(encoding="utf-8")
-        assert "| T13 |" in report and "❌ 실패" in report and "INV-202605-00001" in report
+        assert "| T13 |" in report and "❌ 실패" in report and "INV-202511-00001" in report
 
     def test_missing_output(self, tmp_path):
         assert run_script(tmp_path / "nothing").returncode == 2

@@ -2,11 +2,11 @@
 
 설계서 STEP 2 ⑦·⑧, STEP 3, 5.1 3단계, 5.7, 12.1·12.3
 
-- 계약이 유효한 달마다 청구서 1건 → 626건
-- 청구서 1건 = 기본료 1줄 + API 1줄 + 저장공간 1줄 → 1,878줄. 기본료도 독립된 줄이다(설계서 12.1)
+- 계약이 유효한 달마다 청구서 1건 → 1,250건
+- 청구서 1건 = 기본료 1줄 + API 1줄 + 저장공간 1줄 → 3,750줄. 기본료도 독립된 줄이다(설계서 12.1)
 - 금액은 청구 계산 엔진(billing)으로만 계산한다. 이 파일에는 계산식이 없다
 - 여기서 만든 결과는 **오류 주입 전 기준 데이터(baseline)** 다. S3-d는 이 표를 고치지 않고 복사본에 주입한다.
-  중복 청구 줄(R03)도 기존 줄을 바꾸지 않고 IL0001879부터 새 줄로 덧붙인다.
+  중복 청구 줄(R03)도 기존 줄을 바꾸지 않고 IL0003751부터 새 줄로 덧붙인다.
 - 정답 초기값(gt_invoice_labels): 모든 청구서를 NORMAL, 정상 금액 = 청구 금액으로 기록한다.
   시나리오 라벨은 S3-d, 결제 관련 값은 S3-e, 이의제기 여부는 S3-f에서 채운다(그 전까지는 빈 값).
 """
@@ -52,9 +52,9 @@ ITEM_LABEL = {ChargeItem.BASE_FEE: "기본료", ChargeItem.API_CALL: "API", Char
 
 @dataclass
 class InvoicingResult:
-    invoices: pd.DataFrame  # 정상 청구서 626건 (주입 전 기준)
-    invoice_lines: pd.DataFrame  # 정상 청구 상세 1,878줄 (주입 전 기준)
-    gt_invoice_labels: pd.DataFrame  # 정답 초기값 626행 (정상 금액 + 계산 근거)
+    invoices: pd.DataFrame  # 정상 청구서 1,250건 (주입 전 기준)
+    invoice_lines: pd.DataFrame  # 정상 청구 상세 3,750줄 (주입 전 기준)
+    gt_invoice_labels: pd.DataFrame  # 정답 초기값 1,250행 (정상 금액 + 계산 근거)
 
 
 def billing_dates(period: BillingPeriod, config: GenerationConfig) -> tuple[date, date]:

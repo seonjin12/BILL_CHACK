@@ -50,7 +50,7 @@ def test_score_latest_run(db, out, pipeline_data, capsys):
     assert f"[채점] {run.run_id}" in text and "목표 모두 달성" in text
     md = (out / "reports" / f"evaluation_{run.run_id}.md").read_text(encoding="utf-8")
     assert "| R01 | 요율 오류 | 8 | 8 | 8/8 (100.0%) | 8/8 (100.0%) | 8/8 (100.0%) | ✅ |" in md
-    assert "0/583 (0.0%)" in md and "24/24 (100.0%)" in md and "14/14 (100.0%)" in md
+    assert "0/1172 (0.0%)" in md and "40/40 (100.0%)" in md and "28/28 (100.0%)" in md and "테스트용 주입 6.24%" in md
     assert "없음 — 놓친 건, 잘못 찾은 건, 금액이 틀린 건이 하나도 없다" in md
     assert (out / "reports" / f"evaluation_{run.run_id}.csv").exists()
     assert table_counts(db) == before  # 채점은 DB를 바꾸지 않는다
@@ -80,7 +80,7 @@ def test_wrong_detection_in_db_gives_exit_1(db, out, capsys):
     try:
         assert evaluate_main("--target", "test", "--output", str(out)) == 1
         text = capsys.readouterr().out
-        assert "목표 미달 있음" in text and "1/583" in text
+        assert "목표 미달 있음" in text and "1/1172" in text
         md = (out / "reports" / "evaluation_RUN-20261120-99.md").read_text(encoding="utf-8")
         assert "INV-202605-00001" in md
     finally:
